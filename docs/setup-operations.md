@@ -1,9 +1,10 @@
 # Setup & system checks
 
 This is the current entry point for setup diagnostics. New local profiles can use
-[guided initial setup](guided-setup.md). Backup and Windows lifecycle interfaces
-remain separate delivery batches in
-[the implementation plan](system-setup-operations-plan.md).
+[guided initial setup](guided-setup.md). For host maintenance, see
+[guided backup and recovery](guided-backup-recovery.md) and
+[Windows Setup & Recovery](windows-maintenance.md). Native Windows host and
+client acceptance remains postponed.
 
 ## Local source checkout
 

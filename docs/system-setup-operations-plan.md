@@ -2,12 +2,14 @@
 
 ## Audit and proposed implementation plan
 
-**Status: approved for implementation — batches 1–2 implemented for local development; batches 3–6 pending.**
+**Status:** Batches 1–4 have implementations within the bounds below. Batch 5
+has a local Windows launcher implementation with production signing and native
+acceptance pending. Batch 6 requires a hosting provider and deployment work.
 
 Implemented progress and verification are recorded in
 [review coverage](review-coverage.md); current diagnostic instructions are in
-[Setup & system checks](setup-operations.md). Unchecked acceptance criteria and
-later batches remain planned work, not completed functionality.
+[Setup & system checks](setup-operations.md). The batch entries below describe
+implemented scope and remaining acceptance work.
 
 This document preserves the operational audit and implementation plan discussed
 with the project owner. It covers the Admin App, Billing App, Windows host tools,
@@ -838,8 +840,8 @@ migration or undoing a committed operation.**
 ## 7. Prioritized implementation roadmap
 
 These are six bounded delivery batches, not additional open-ended product phases.
-The batches below define the approved scope. Diagnostics and guided local setup are implemented;
-later batches and unchecked acceptance criteria remain pending.
+The batches below describe the approved scope, implementation progress and
+acceptance criteria. See review coverage for the checks actually run.
 
 ### Batch 1 — Operational diagnostics foundation
 

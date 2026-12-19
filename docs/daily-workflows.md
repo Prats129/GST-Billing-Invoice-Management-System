@@ -176,7 +176,7 @@ expiry, permissions and tax/compliance restrictions remain in force.
 ## Verification boundaries
 
 Tests and their latest results are recorded in [review coverage](review-coverage.md).
-These workflows add no database migrations, deployment provider, generic command
-runner, remote offline control or signing-key custody. Backup/recovery interfaces,
-Windows lifecycle interfaces and provider-bound deployment remain later plan
-batches. Real Windows installer/reboot/LAN acceptance remains postponed.
+See [guided backup and recovery](guided-backup-recovery.md) for host backup,
+restore and published status, and [Windows Setup & Recovery](windows-maintenance.md)
+for the offline launcher. Provider-bound deployment and real Windows installer,
+reboot and LAN acceptance remain open.

@@ -20,10 +20,12 @@ Save a supported draft, calculate/review a fresh preview and choose **Finalize
 invoice**. Tests issue only synthetic documents in disposable databases. The
 dated records below describe the original implementation and earlier gate state.
 
+## Original implementation scope
+
 Status: the Phase 5 engineering scope is implemented: invoice drafts, transactional
 finalization/snapshots, full and partial value credits, debit notes, cancellation,
-logo customization and A4 printing. Commercial issuance remains disabled pending
-professional compliance approval. Continuation verification is recorded below and
+logo customization and A4 printing. At this checkpoint, commercial issuance was
+disabled pending professional approval. Continuation verification is recorded below and
 in review-coverage.md. Existing data, credentials and user-staged changes are preserved.
 
 Build the permission-gated invoice workspace, persisted/versioned drafts, server-side
@@ -31,10 +33,9 @@ calculation from tenant master data, transactional numbering/finalization, immut
 financial/render snapshots, linked corrections and a versioned A4 print template.
 No payments, inventory, PDF service, IRP integration or cloud synchronization.
 
-Commercial issuance remains blocked by the Phase 4 policy (`issuanceAllowed=false`).
-No environment switch, browser checkbox or organization setting can bypass that
-release gate. Unknown/required e-invoice applicability also blocks issuance. Drafts
-and their print previews must visibly say that they are not tax invoices.
+The original Phase 4 policy used `issuanceAllowed=false`. The release update above
+defines the current scope. Unknown or required e-invoice applicability blocks
+issuance. Drafts and their print previews must identify their draft status.
 
 Engineering choices:
 

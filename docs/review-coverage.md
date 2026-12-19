@@ -1,5 +1,35 @@
 # Review coverage
 
+## Astra redesign baseline
+
+Reviewed `fa8adcb` on `dev`. The starting Git worktree and index were clean,
+and the local `origin/dev` reference matched HEAD. The
+[redesign brief](ui-redesign-project-handoff.md) and status corrections in the
+runbooks are the only source changes from this review.
+
+Both browser apps built and ran against disposable PostgreSQL 18.6 databases.
+Build, type checking, lint, formatting, configuration syntax, all 326 unit
+tests and 52 focused Billing and Platform Admin integration tests passed.
+Platform Admin passed four Chrome scenarios. Billing passed nine workspace UI
+scenarios in Chrome and all seven live workflows in separate Chrome and Edge
+runs. The initial combined Chrome run timed out waiting for Billing API
+readiness. Another Chrome attempt lost the Business setup dialog after Escape
+while the test expected its unsaved edits to stay in the dialog. The failure
+did not recur in the subsequent Chrome and Edge runs. Keep that interaction
+in the redesign regression checklist.
+
+The broad integration sweep reported 99 passed, three failed and one opt-in
+installer test skipped. Two backup workflow cases timed out during the sweep.
+All five cases in that file passed when run alone through
+`pnpm test:integration`. The third failure came from invoking Vitest directly.
+The host CLI test uses pnpm's script context and passed in the focused run
+through `pnpm test:integration`. The successful results span separate runs.
+
+The Windows launcher compiled and rendered off-screen. Native install, reboot
+and LAN acceptance remain postponed. The browser checks used synthetic data
+and separate loopback servers. The ordinary local profiles were checked for
+configuration syntax only.
+
 ## VM testing deferred — 2026-11-12
 
 At the owner's request, preserved the VM discussion and resume checklist in

@@ -50,8 +50,8 @@ reversible foundation details without changing those decisions.
 - The a4.v1 renderer escapes text and prints saved data in a script-free iframe,
   with an external versioned stylesheet and prominent warnings for drafts. No PDF
   service, remote assets or uploaded executable content is introduced.
-- Issuance remains blocked by the existing pending tax policy, independently of
-  RBAC and e-invoice settings. Full credit reversal preserves original amounts;
+- Ordinary invoice issuance follows the release scope above, independently of
+  RBAC and licensing. Full credit reversal preserves original amounts;
   partial credits and debits follow versioned original-value adjustment rules.
   Cancellation is an append-only record under a separate `invoices.cancel` grant;
   reported/IRP cancellation and tax-only/rate-changing notes remain unsupported.
