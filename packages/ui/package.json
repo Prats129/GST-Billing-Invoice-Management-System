@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./brand": "./src/Brand.tsx",
+    "./design.css": "./src/design.css",
     "./notifications": "./src/Notification.tsx",
     "./json-files": "./src/json-files.ts"
   },

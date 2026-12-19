@@ -6,7 +6,8 @@ import type {
   OrganizationAccess,
   SessionInfo,
 } from '@gst/contracts';
-import { Badge, EmptyState, Icon } from './ui.js';
+import { EmptyState, Icon } from './ui.js';
+import { InvoiceTable } from './billing/InvoiceTable.js';
 import { securityRequest } from './security-api.js';
 import { canOpenView, viewInfo } from './workspace-navigation.js';
 import type { View } from './workspace-navigation.js';
@@ -15,11 +16,13 @@ import { WorkspaceSetup } from './WorkspaceSetup.js';
 export function WorkspaceHome({
   context,
   info,
+  readOnly,
   navigate,
 }: {
   context: OrganizationAccess;
   info: SessionInfo;
-  navigate: (view: View) => void;
+  readOnly: boolean;
+  navigate: (view: View, id?: string) => void;
 }) {
   const [records, setRecords] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true),
@@ -53,39 +56,56 @@ export function WorkspaceHome({
       active = false;
     };
   }, [context.organization.id, canRead, attempt]);
-  const shortcuts = (['invoices', 'customers', 'catalog'] as View[]).filter(
-    (view) => canOpenView(view, context.access.permissions),
+  const shortcuts = [
+    { view: 'invoices', label: 'New invoice', permission: 'invoices.manage' },
+    {
+      view: 'customers',
+      label: 'Add customer',
+      permission: 'customers.manage',
+    },
+    { view: 'catalog', label: 'Add item', permission: 'catalog.manage' },
+  ] as const;
+  const actions = shortcuts.filter(
+    ({ view, permission }) =>
+      !readOnly &&
+      canOpenView(view, context.access.permissions) &&
+      context.access.permissions.includes(permission),
   );
   return (
     <div className="overview-workspace">
-      <p className="overview-intro">
-        Welcome back, <strong>{info.user.name.trim().split(/\s+/)[0]}</strong>.
-        Pick up your billing work from here.
-      </p>
-      {shortcuts.length > 0 && (
-        <nav className="quick-work" aria-label="Billing shortcuts">
-          {shortcuts.map((view) => (
-            <a
-              key={view}
-              href={'#/' + view}
-              onClick={(event) => {
-                event.preventDefault();
-                navigate(view);
-              }}
-            >
-              <Icon name={viewInfo[view].icon} size={20} />
-              <span>
-                {view === 'invoices'
-                  ? 'Open invoices'
-                  : view === 'customers'
-                    ? 'Manage customers'
-                    : 'Manage catalog'}
-              </span>
-              <Icon name="arrow" size={16} />
-            </a>
-          ))}
-        </nav>
-      )}
+      <div className="overview-intro">
+        <h2>Welcome back, {info.user.name.trim().split(/\s+/)[0]}</h2>
+        {actions.length > 0 && (
+          <nav className="quick-work" aria-label="Billing shortcuts">
+            {actions.map(({ view, label }) => (
+              <a
+                className={
+                  view === 'invoices' ? 'button button-primary' : 'button'
+                }
+                key={view}
+                href={'#/' + view + '/new'}
+                onClick={(event) => {
+                  if (
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  navigate(view, 'new');
+                }}
+              >
+                <Icon
+                  name={view === 'invoices' ? 'plus' : viewInfo[view].icon}
+                  size={17}
+                />
+                {label}
+              </a>
+            ))}
+          </nav>
+        )}
+      </div>
       {canRead ? (
         <section className="surface recent-documents">
           <div className="section-heading">
@@ -120,59 +140,13 @@ export function WorkspaceHome({
               </button>
             </div>
           ) : records.length ? (
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Document</th>
-                    <th>Customer</th>
-                    <th>Issue date</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {records.map((record) => (
-                    <tr key={record.id}>
-                      <td>
-                        <strong>
-                          {record.number ??
-                            (record.documentType === 'credit_note'
-                              ? 'Credit note draft'
-                              : record.documentType === 'debit_note'
-                                ? 'Debit note draft'
-                                : 'Invoice draft')}
-                        </strong>
-                      </td>
-                      <td>{record.customerName}</td>
-                      <td>{record.issueDate}</td>
-                      <td>
-                        <Badge
-                          tone={
-                            record.status === 'finalized'
-                              ? 'green'
-                              : record.status === 'cancelled'
-                                ? 'neutral'
-                                : 'amber'
-                          }
-                        >
-                          {record.status === 'draft'
-                            ? 'Draft'
-                            : record.status === 'finalized'
-                              ? 'Finalized'
-                              : 'Cancelled'}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <InvoiceTable
+              rows={records}
+              onOpen={(id) => navigate('invoices', id)}
+            />
           ) : (
             <EmptyState icon="invoice" title="Ready for your first document">
-              <span>
-                Start in Invoices. Your saved drafts and issued documents will
-                appear here.
-              </span>
+              <span>Saved drafts and issued documents appear here.</span>
             </EmptyState>
           )}
         </section>
@@ -185,11 +159,6 @@ export function WorkspaceHome({
         </section>
       )}
       <WorkspaceSetup context={context} info={info} navigate={navigate} />
-      <p className="overview-settings-note">
-        <Icon name="settings" size={16} />
-        Business details and team access are in Business settings. Personal
-        security is in your account menu.
-      </p>
     </div>
   );
 }

@@ -9,6 +9,7 @@ export function Field({
   name,
   type = 'text',
   required = true,
+  autoComplete,
   defaultValue = '',
   children,
 }: {
@@ -16,6 +17,7 @@ export function Field({
   name: string;
   type?: string;
   required?: boolean;
+  autoComplete?: string;
   defaultValue?: string;
   children?: ReactNode;
 }) {
@@ -43,6 +45,7 @@ export function Field({
         <input
           name={name}
           type={type}
+          autoComplete={autoComplete}
           required={required}
           defaultValue={defaultValue}
           maxLength={type === 'password' ? 128 : 1000}
@@ -59,6 +62,8 @@ export function Form({
   busy,
   dirty,
   submit = 'Save',
+  id,
+  primaryHeading = false,
 }: {
   title: string;
   children: ReactNode;
@@ -66,16 +71,23 @@ export function Form({
   busy: boolean;
   dirty: (v: boolean, source?: string) => void;
   submit?: string;
+  id?: string;
+  primaryHeading?: boolean;
 }) {
   const [formError, setFormError] = useState('');
   const key = useRef(crypto.randomUUID());
   return (
-    <section className="card">
-      <h2>{title}</h2>
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      className={id ? 'card license-anchor' : 'card'}
+    >
+      {primaryHeading ? <h1>{title}</h1> : <h2>{title}</h2>}
       {formError && (
         <Notification message={formError} onDismiss={() => setFormError('')} />
       )}
       <form
+        className="admin-form"
         onChange={() => {
           dirty(true, title);
           key.current = crypto.randomUUID();
@@ -129,7 +141,14 @@ export function Table({ rows: records }: { rows: Record<string, unknown>[] }) {
             <tr key={i}>
               {Object.values(r).map((v, j) => (
                 <td key={j}>
-                  {typeof v === 'object' ? JSON.stringify(v) : String(v ?? '—')}
+                  {v !== null && typeof v === 'object' ? (
+                    <details>
+                      <summary>View details</summary>
+                      <pre>{JSON.stringify(v, null, 2)}</pre>
+                    </details>
+                  ) : (
+                    String(v ?? '—')
+                  )}
                 </td>
               ))}
             </tr>
@@ -173,19 +192,17 @@ export function OperationList({
               Open organization
             </a>
           )}
+          {o.state === 'retryable' && (
+            <button
+              className="button-small"
+              disabled={busy}
+              onClick={() => void retry(o.id).catch(() => {})}
+            >
+              Retry {o.kind} · {o.id.slice(0, 8)}
+            </button>
+          )}
         </article>
       ))}
-      {operations
-        .filter((o) => o.state === 'retryable')
-        .map((o) => (
-          <button
-            key={o.id}
-            disabled={busy}
-            onClick={() => void retry(o.id).catch(() => {})}
-          >
-            Retry {o.kind} · {o.id.slice(0, 8)}
-          </button>
-        ))}
     </>
   );
 }

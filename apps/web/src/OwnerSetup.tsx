@@ -1,3 +1,4 @@
+import { Brand } from './ui.js';
 import { useEffect, useState } from 'react';
 import { securityRequest } from './security-api.js';
 import { Notification } from '@gst/ui/notifications';
@@ -29,12 +30,10 @@ export function OwnerSetup({ token }: { token: string }) {
   }, [token]);
   return (
     <main className="auth-shell">
-      <section
-        className="surface"
-        style={{ maxWidth: 520, margin: '8vh auto', padding: 24 }}
-      >
+      <Brand />
+      <section className="auth-panel">
         <h1>Set up your business workspace</h1>
-        {error && (
+        {error && newAccount !== null && (
           <Notification message={error} onDismiss={() => setError('')} />
         )}
         {complete ? (
@@ -46,7 +45,11 @@ export function OwnerSetup({ token }: { token: string }) {
             <a href="/#/overview">Go to sign in</a>
           </>
         ) : newAccount === null ? (
-          <p>Checking setup link…</p>
+          error ? (
+            <p role="status">{error}</p>
+          ) : (
+            <p role="status">Checking setup link…</p>
+          )
         ) : (
           <form
             onSubmit={(e) => {
@@ -84,6 +87,12 @@ export function OwnerSetup({ token }: { token: string }) {
             }}
           >
             <fieldset disabled={busy}>
+              {newAccount && (
+                <p>
+                  Choose a password of 15 to 128 characters. You’ll set up
+                  two-step verification when you sign in.
+                </p>
+              )}
               {newAccount ? (
                 <>
                   <label>

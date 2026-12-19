@@ -81,6 +81,7 @@ export function OrganizationOnboarding({
       </p>
       {error && <Notification message={error} onDismiss={() => setError('')} />}
       <form
+        className="admin-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (submitting.current || busy || reading) return;

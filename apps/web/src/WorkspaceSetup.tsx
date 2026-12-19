@@ -68,7 +68,7 @@ export function WorkspaceSetup({
         <strong>{title}</strong>
         <p>{detail}</p>
       </div>
-      <span className="setup-state">
+      <span className="setup-state" data-tone={state}>
         {state === 'complete'
           ? 'Checked'
           : state === 'attention'

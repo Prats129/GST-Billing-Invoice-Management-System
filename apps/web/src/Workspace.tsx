@@ -190,6 +190,7 @@ export function Workspace({
     setView(next);
     lastRoute.current = nextRoute;
     setRoute(nextRoute);
+    if (!replace) window.scrollTo(0, 0);
     if (replace)
       window.history.replaceState(window.history.state, '', `#/${nextRoute}`);
     else window.location.hash = `/${nextRoute}`;
@@ -556,166 +557,113 @@ export function Workspace({
   if (!ready || !info)
     return (
       <main className="auth-shell">
-        <aside className="auth-story">
-          <Brand />
-          <div className="auth-story-content">
-            <span className="eyebrow">A WORKSPACE THAT WORKS FOR YOU</span>
-            <h2>
-              Your business.
-              <br />
-              Your people.
-              <br />
-              <em>One place.</em>
-            </h2>
-            <p>
-              Keep your team connected, your access organised, and your
-              workspace protected.
-            </p>
-            <div className="auth-illustration" aria-hidden="true">
-              <div className="illustration-line" />
-              <div className="auth-mini-card">
-                <span className="feature-icon">
-                  <Icon name="building" size={25} />
-                </span>
-                <div>
-                  <strong>Your organization</strong>
-                  <small>A shared space for your team</small>
-                </div>
-                <span className="illustration-check">
-                  <Icon name="check" size={16} />
-                </span>
-              </div>
-              <div className="auth-mini-bottom">
-                <Icon name="shield" size={20} />
-                <span>Access that stays in your control</span>
-              </div>
+        <Brand />
+        <div className="auth-panel">
+          {errorBanner}
+          {recovery}
+          {info === undefined ? (
+            <div className="loading-state" role="status">
+              <span className="spinner" />
+              Opening your workspace…
             </div>
-          </div>
-          <p className="auth-story-footer">
-            <Icon name="lock" size={15} />A private workspace for your business
-          </p>
-        </aside>
-        <div className="auth-main">
-          <div className="auth-mobile-brand">
-            <Brand />
-          </div>
-          <div className="auth-form-wrap">
-            <span className="auth-icon">
-              <Icon name={info ? 'shield' : 'lock'} size={26} />
-            </span>
-            {errorBanner}
-            {recovery}
-            {info === undefined ? (
-              <div className="loading-state" role="status">
-                <span className="spinner" />
-                Opening your workspace…
+          ) : info === null ? (
+            <>
+              <div className="auth-heading">
+                <h1>Sign in to your workspace</h1>
+                <p>Enter the email and password for your billing account.</p>
               </div>
-            ) : info === null ? (
-              <>
-                <div className="auth-heading">
-                  <p className="eyebrow">WELCOME BACK</p>
-                  <h1>Sign in to your workspace</h1>
-                  <p>Use your account details to continue.</p>
-                </div>
-                <form
-                  className="auth-form"
-                  onSubmit={(event) => {
-                    const data = formValues(event);
-                    const field =
-                      event.currentTarget.querySelector<HTMLInputElement>(
-                        'input[type="password"]',
-                      );
-                    if (field) field.value = '';
-                    void run(async () => {
-                      applySession(
-                        await securityRequest(
-                          '/auth/login',
-                          undefined,
-                          'POST',
-                          {
-                            email: formText(data, 'email'),
-                            password: formText(data, 'password'),
-                          },
-                        ),
-                      );
-                    });
-                  }}
-                >
-                  <label>
-                    Email
-                    <input
-                      type="email"
-                      name="email"
-                      required
-                      maxLength={254}
-                      autoComplete="username"
-                      placeholder="you@business.com"
-                    />
-                  </label>
-                  <label>
-                    Password
-                    <input
-                      type="password"
-                      name="password"
-                      required
-                      maxLength={128}
-                      autoComplete="current-password"
-                      placeholder="Enter your password"
-                    />
-                  </label>
-                  <button
-                    className="button button-primary button-full"
-                    disabled={busy}
-                  >
-                    {busy ? <span className="spinner" /> : 'Sign in'}
-                    <Icon name="arrow" size={18} />
-                  </button>
-                </form>
-                <div className="auth-help">
-                  <Icon name="info" size={16} />
-                  <span>
-                    Need an account? Ask your organization owner for access.
-                  </span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="auth-heading">
-                  <p className="eyebrow">PROTECT YOUR WORKSPACE</p>
-                  <h1>
-                    {info.mustChangePassword
-                      ? 'Choose your own password'
-                      : 'One more step to sign in'}
-                  </h1>
-                  <p>Signed in as {info.user.email}</p>
-                </div>
-                {info.mustChangePassword ? (
-                  <PasswordChange
-                    {...formProps}
-                    forced
-                    mfaEnabled={info.mfaEnabled}
+              <form
+                className="auth-form"
+                onSubmit={(event) => {
+                  const data = formValues(event);
+                  const field =
+                    event.currentTarget.querySelector<HTMLInputElement>(
+                      'input[type="password"]',
+                    );
+                  if (field) field.value = '';
+                  void run(async () => {
+                    applySession(
+                      await securityRequest('/auth/login', undefined, 'POST', {
+                        email: formText(data, 'email'),
+                        password: formText(data, 'password'),
+                      }),
+                    );
+                  }, '');
+                }}
+              >
+                <label>
+                  Email
+                  <input
+                    type="email"
+                    name="email"
+                    required
+                    maxLength={254}
+                    autoComplete="username"
+                    placeholder="you@business.com"
                   />
-                ) : info.mfaEnabled ? (
-                  <MfaChallenge {...formProps} />
-                ) : (
-                  <MfaSetup {...formProps} />
-                )}
+                </label>
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    name="password"
+                    required
+                    maxLength={128}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                  />
+                </label>
                 <button
-                  className="button button-quiet"
+                  className="button button-primary button-full"
                   disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await mutate('/auth/logout');
-                      logout();
-                    })
-                  }
                 >
-                  <Icon name="logout" size={16} />
-                  Sign out
+                  {busy ? 'Signing in…' : 'Sign in'}
+                  <Icon name="arrow" size={18} />
                 </button>
-              </>
-            )}
-          </div>
+              </form>
+              <div className="auth-help">
+                <Icon name="info" size={16} />
+                <span>
+                  Need an account? Ask your organization owner for access.
+                </span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="auth-heading">
+                <h1>
+                  {info.mustChangePassword
+                    ? 'Choose your own password'
+                    : 'One more step to sign in'}
+                </h1>
+                <p>Signed in as {info.user.email}</p>
+              </div>
+              {info.mustChangePassword ? (
+                <PasswordChange
+                  {...formProps}
+                  forced
+                  mfaEnabled={info.mfaEnabled}
+                />
+              ) : info.mfaEnabled ? (
+                <MfaChallenge {...formProps} />
+              ) : (
+                <MfaSetup {...formProps} />
+              )}
+              <button
+                className="button button-quiet"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await mutate('/auth/logout');
+                    logout();
+                  })
+                }
+              >
+                <Icon name="logout" size={16} />
+                Sign out
+              </button>
+            </>
+          )}
           <footer className="auth-footer">
             <button
               className="status-button"
@@ -723,7 +671,6 @@ export function Workspace({
             >
               <ConnectionIndicator connection={connection} />
             </button>
-            <span>GST Billing workspace</span>
           </footer>
         </div>
         {connectionDialog}
@@ -770,12 +717,7 @@ export function Workspace({
     />
   );
   const workspaceContent = (
-    <div
-      className={
-        'app-shell workspace-refresh focused-workspace' +
-        (collapsed ? ' sidebar-is-collapsed' : '')
-      }
-    >
+    <div className={'app-shell' + (collapsed ? ' sidebar-is-collapsed' : '')}>
       <a
         href="#main-content"
         className="skip-link"
@@ -856,19 +798,16 @@ export function Workspace({
         <main id="main-content" tabIndex={-1} className="workspace-content">
           <div className="page-heading">
             <div>
-              <p className="eyebrow">
-                {inBusinessSettings ? 'ORGANIZATION' : 'YOUR WORKSPACE'}
-              </p>
               <h1 id="page-title" tabIndex={-1}>
                 {inBusinessSettings
                   ? 'Business settings'
                   : viewInfo[activeView].title}
               </h1>
-              <p>
-                {inBusinessSettings
-                  ? 'Manage your organization details and team access.'
-                  : viewInfo[activeView].description}
-              </p>
+              {!inBusinessSettings &&
+                activeView !== 'overview' &&
+                !route.includes('/') && (
+                  <p>{viewInfo[activeView].description}</p>
+                )}
             </div>
             <div className="page-actions" ref={setPageActions} />
           </div>
@@ -902,11 +841,17 @@ export function Workspace({
             />
           )}
           {!settingsTab && recovery}
-          {context?.entitlement &&
-            (context.entitlement.businessWritesPaused ||
-              !['active', 'development'].includes(
-                context.entitlement.status,
-              )) && (
+          {context?.entitlement && businessProps.readOnly && (
+            <>
+              <p className="warning read-only">
+                Read-only access ·{' '}
+                {context.entitlement.businessWritesPaused
+                  ? 'Business changes are paused by your provider.'
+                  : context.entitlement.status === 'expired'
+                    ? 'Your plan has expired. Contact your provider to renew.'
+                    : 'Ask your provider to check your license.'}{' '}
+                You can still view and print permitted records.
+              </p>
               <Notification
                 key={
                   selected +
@@ -925,7 +870,8 @@ export function Workspace({
                 You can still view and print records you have permission to
                 access.
               </Notification>
-            )}
+            </>
+          )}
           {invitations.length > 0 && (
             <section className="invitation-banner">
               <span className="feature-icon">
@@ -987,6 +933,7 @@ export function Workspace({
                       key={selected}
                       context={context}
                       info={info}
+                      readOnly={businessProps.readOnly}
                       navigate={navigate}
                     />
                   )}
@@ -1127,10 +1074,6 @@ export function Workspace({
               )}
             </PageActionsContext>
           </UnsavedChangesContext>
-          <footer className="workspace-footer">
-            <span>GST Billing</span>
-            <span>Business workspace</span>
-          </footer>
         </main>
       </div>
       {mobileNav && (

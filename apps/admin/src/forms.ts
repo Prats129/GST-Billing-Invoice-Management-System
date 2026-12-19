@@ -6,3 +6,12 @@ export const now = () =>
   new Date(Date.now() + 5 * 60000 - new Date().getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 16);
+
+export function localDateTime(value: string | null) {
+  return value
+    ? new Date(value).toLocaleString('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      })
+    : '—';
+}

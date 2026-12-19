@@ -1058,7 +1058,21 @@ test('invoice builder saves drafts, calculates discounts and GST, and prints a m
     'Browser draft <script> is plain text',
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page
+  const review = page.getByRole('button', {
+    name: 'Review invoice',
+    exact: true,
+  });
+  await review.click();
+  const mobileSummary = page.getByRole('dialog', {
+    name: 'Summary',
+    exact: true,
+  });
+  await expect(mobileSummary).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mobileSummary).toHaveCount(0);
+  await expect(review).toBeFocused();
+  await review.click();
+  await mobileSummary
     .getByRole('button', { name: 'Calculate & preview', exact: true })
     .click();
   await expect(page.locator('.invoice-grand-total')).toContainText('₹259.60');
@@ -1124,6 +1138,7 @@ test('invoice builder saves drafts, calculates discounts and GST, and prints a m
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
   await page.reload();
+  await review.click();
   await expect(
     page.getByText(/Cancelled: Duplicate draft created by mistake/),
   ).toBeVisible();

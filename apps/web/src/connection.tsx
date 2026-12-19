@@ -43,7 +43,10 @@ export function ConnectionPanel({
         </span>
         <div>
           <h2>Connection status</h2>
-          <p>Live availability of your workspace services.</p>
+          <p>
+            Last connection check. If either service is unavailable, check your
+            network or ask your host operator, then check again.
+          </p>
         </div>
       </div>
       <dl className="connection-details">

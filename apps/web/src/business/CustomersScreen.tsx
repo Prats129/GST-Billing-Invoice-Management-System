@@ -257,7 +257,7 @@ export function CustomersScreen({
                   />
                 </label>
                 <label>
-                  Email
+                  Email (optional)
                   <input
                     name="email"
                     type="email"
@@ -266,7 +266,7 @@ export function CustomersScreen({
                   />
                 </label>
                 <label>
-                  Phone
+                  Phone (optional)
                   <input
                     name="phone"
                     type="tel"
@@ -287,7 +287,7 @@ export function CustomersScreen({
                 {...(editing ? { address: editing.address } : {})}
               />
               <label>
-                Notes
+                Notes (optional)
                 <textarea
                   name="notes"
                   maxLength={1000}

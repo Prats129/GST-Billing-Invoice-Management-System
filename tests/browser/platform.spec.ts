@@ -78,14 +78,24 @@ test.beforeAll(async () => {
       PLATFORM_ENV_FILE: join(directory, 'no-environment-file'),
     },
   });
-  let ready = false;
-  server.stdout?.on('data', (b: Buffer) => {
-    if (b.toString().includes('platform_started')) ready = true;
-  });
-  server.stderr?.on('data', () => {});
-  for (let attempt = 0; !ready && attempt < 100; attempt++)
-    await new Promise((done) => setTimeout(done, 100));
-  if (!ready) throw new Error('Platform browser server did not start');
+  server.stdout?.resume();
+  server.stderr?.resume();
+  const deadline = Date.now() + 45000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null)
+      throw new Error('Platform browser server exited during startup');
+    try {
+      const response = await fetch(`${origin}/`, {
+        signal: AbortSignal.timeout(1000),
+      });
+      await response.body?.cancel();
+      if (response.ok) return;
+    } catch {
+      // Poll the local fixture until it is ready to serve the built app.
+    }
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  throw new Error('Platform browser server did not serve the built app');
 });
 test.afterAll(async () => {
   if (server && server.exitCode === null && !server.killed) {
@@ -119,6 +129,33 @@ test('owner MFA, offline organization detail URLs, agreements and payments work 
     (c) => c.trim(),
   );
   await page.getByRole('button', { name: 'I saved them' }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole('navigation', { name: 'Platform navigation' }),
+  ).toBeVisible();
+  await expect(page.locator('.admin-metrics')).toBeVisible();
+  const palette = await page.evaluate(() => {
+    return ['html', '.admin-sidebar', '.admin-topbar', '.card'].map(
+      (selector) => {
+        const element = document.querySelector(selector);
+        return element && getComputedStyle(element).backgroundColor;
+      },
+    );
+  });
+  for (const background of palette) {
+    const channels = background?.match(/\d+/g);
+    expect(channels).toHaveLength(3);
+    expect(new Set(channels).size).toBe(1);
+  }
+  expect(new Set(palette).size).toBeGreaterThanOrEqual(3);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.getByRole('link', { name: 'Operations', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Setup & system checks' }),

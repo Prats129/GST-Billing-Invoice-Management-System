@@ -49,6 +49,7 @@ export function GrantImport({
   return (
     <Form
       title={title}
+      id="license-import"
       submit="Verify and import"
       busy={busy || reading}
       dirty={mark}
@@ -93,7 +94,8 @@ export function GrantImport({
         </option>
         {detail.requests.map((request) => (
           <option key={request.id} value={request.id}>
-            {request.id}
+            Sequence {request.claims.sequence} · {request.claims.kind} ·{' '}
+            {request.id.slice(0, 8)}
           </option>
         ))}
       </Field>
@@ -150,12 +152,15 @@ export function GrantImport({
         </p>
       )}
       {error && <Notification message={error} onDismiss={() => setError('')} />}
-      <Field
-        label="Signed envelope JSON (or ordered array)"
-        name="grants"
-        type="textarea"
-        required={false}
-      />
+      <details>
+        <summary>Paste signed JSON instead</summary>
+        <Field
+          label="Signed envelope JSON (or ordered array)"
+          name="grants"
+          type="textarea"
+          required={false}
+        />
+      </details>
     </Form>
   );
 }

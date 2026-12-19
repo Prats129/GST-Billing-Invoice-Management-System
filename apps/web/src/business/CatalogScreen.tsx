@@ -354,6 +354,10 @@ export function CatalogScreen({
               </label>
               <fieldset className="tax-fields">
                 <legend>Tax classification</legend>
+                <p className="muted">
+                  Saving an item doesn’t verify its tax details. Open the saved
+                  item and confirm the applicable classification before billing.
+                </p>
                 <div className="form-grid">
                   <label>
                     HSN / SAC

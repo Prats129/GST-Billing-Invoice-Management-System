@@ -80,11 +80,14 @@ namespace GSTBillingMaintenance
             choose.Click += delegate { using (var d = new FolderBrowserDialog { ShowNewFolderButton = false }) if (d.ShowDialog(this) == DialogResult.OK) root.Text = d.SelectedPath; };
             host.Controls.Add(choose); layout.Controls.Add(host, 1, 2);
             layout.Controls.Add(new Label { Text = "Task", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 3);
-            action.DropDownStyle = ComboBoxStyle.DropDownList; action.Items.AddRange(Actions); action.SelectedIndex = 0; action.Dock = DockStyle.Fill; layout.Controls.Add(action, 1, 3);
+            action.AccessibleName = "Maintenance task"; action.DropDownStyle = ComboBoxStyle.DropDownList; action.Items.AddRange(Actions); action.SelectedIndex = 0; action.Dock = DockStyle.Fill; layout.Controls.Add(action, 1, 3);
             run.Text = "Review task"; run.AutoSize = true; run.Enabled = Program.Elevated;
             run.Click += async delegate { await Run(); }; layout.Controls.Add(run, 1, 4);
             progress.Dock = DockStyle.Fill; progress.Visible = false; progress.Style = ProgressBarStyle.Marquee; layout.Controls.Add(progress, 0, 5); layout.SetColumnSpan(progress, 2);
             feedback.Multiline = true; feedback.ReadOnly = true; feedback.ScrollBars = ScrollBars.Vertical; feedback.Dock = DockStyle.Fill;
+            feedback.Text = Program.Elevated
+                ? "Choose a maintenance task, then select Review task to check its requirements before proceeding."
+                : "Select Enable administrator mode to review and run a maintenance task.";
             feedback.AccessibleName = "Task progress and result"; layout.Controls.Add(feedback, 0, 6); layout.SetColumnSpan(feedback, 2);
             for (int i = 0; i < 6; i++) layout.RowStyles.Add(new RowStyle());
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));

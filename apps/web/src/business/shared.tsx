@@ -54,10 +54,16 @@ export function SelectField({
     </div>
   );
 }
-export function AddressFields({ address }: { address?: Address }) {
+export function AddressFields({
+  address,
+  title = 'Indian address',
+}: {
+  address?: Address;
+  title?: string;
+}) {
   return (
     <fieldset className="address-fields">
-      <legend>Indian address</legend>
+      <legend>{title}</legend>
       <label>
         Address line 1
         <input

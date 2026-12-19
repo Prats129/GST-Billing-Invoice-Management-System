@@ -1,7 +1,7 @@
 import type { Detail } from './types.js';
 import { Form, Field, Table } from './components.js';
 import { api, requestKey, money, download, PlatformApiError } from './api.js';
-import { value, iso, now } from './forms.js';
+import { value, iso, now, localDateTime } from './forms.js';
 import { entitlementClaimsSchema, licenseHandoffSchema } from '@gst/contracts';
 import { GrantImport } from './GrantImport.js';
 import { useRef } from 'react';
@@ -33,62 +33,39 @@ export function LicensePanel({
       : money(balance);
   return (
     <>
-      <section className="card">
-        <h2>Signed grants</h2>
-        <p>
-          Outstanding agreed balance: <strong>{balanceLabel}</strong>. Payments
-          and access approval are separate.
-        </p>
-        <p>
-          Import does not mean installed. Offline confirmation is an operator
-          report, not live verification.
-        </p>
-        {detail.grants.map((g) => (
-          <div className="grant" key={g.id}>
-            <strong>
-              Sequence {g.sequence} · {g.claims.kind}
-            </strong>
-            <span>
-              Valid {g.claims.startsAt} → {g.claims.expiresAt ?? 'perpetual'}
-            </span>
-            <span>Maintenance: {g.claims.maintenanceUntil ?? 'none'}</span>
-            <button
-              onClick={() =>
-                download('signed-grant-' + g.sequence + '.json', g.envelope)
-              }
-            >
-              Download signed grant
-            </button>
-            {org.edition === 'saas' && g.id === latest?.id && (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    !confirm(
-                      'Apply sequence ' +
-                        g.sequence +
-                        ' now? It replaces the current grant. Starts ' +
-                        g.claims.startsAt +
-                        '; expires ' +
-                        (g.claims.expiresAt ?? 'never') +
-                        '. A future or expired grant makes business changes read-only.',
-                    )
-                  )
-                    return;
-                  void save(base + '/apply', {
-                    grantId: g.id,
-                    requestKey: requestKey(),
-                  }).catch(() => {});
-                }}
-              >
-                Apply approved grant
-              </button>
-            )}
+      <nav className="card" aria-label="License workflow">
+        <div className="section-heading">
+          <div>
+            <h2>License management</h2>
+            <p>
+              Outstanding agreement balance <strong>{balanceLabel}</strong>
+            </p>
           </div>
-        ))}
-        <Table rows={detail.delivery} />
-      </section>
+        </div>
+        <ol className="license-steps">
+          {[
+            ['license-request', 'Prepare request'],
+            ['license-signing', 'External signing'],
+            ['license-import', 'Import grant'],
+            [
+              'license-grants',
+              org.edition === 'saas' ? 'Apply & verify' : 'Deliver offline',
+            ],
+          ].map(([target, label]) => (
+            <li key={target}>
+              <button
+                type="button"
+                className="button-quiet"
+                onClick={() => document.getElementById(target!)?.focus()}
+              >
+                {label}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
       <Form
+        id="license-request"
         title="Prepare immutable signing request"
         submit="Prepare request"
         busy={busy || balance === undefined}
@@ -174,32 +151,43 @@ export function LicensePanel({
           local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone})
           and are stored as UTC.
         </p>
-        <Field label="Entitlement type" name="kind">
-          <option>subscription</option>
-          {!latest && <option>trial</option>}
-          {org.edition === 'offline' && <option>perpetual</option>}
-        </Field>
-        <Field
-          label="Starts at"
-          name="startsAt"
-          type="datetime-local"
-          defaultValue={now()}
-        />
-        <Field
-          label="Expires at (subscription only)"
-          name="expiresAt"
-          type="datetime-local"
-          required={false}
-        />
-        <Field
-          label="Maintenance until (optional)"
-          name="maintenanceUntil"
-          type="datetime-local"
-          required={false}
-        />
+        <div className="grid">
+          <Field label="Entitlement type" name="kind">
+            <option>subscription</option>
+            {!latest && <option>trial</option>}
+            {org.edition === 'offline' && <option>perpetual</option>}
+          </Field>
+          <Field
+            label="Starts at"
+            name="startsAt"
+            type="datetime-local"
+            defaultValue={now()}
+          />
+          <Field
+            label="Expires at (subscription only)"
+            name="expiresAt"
+            type="datetime-local"
+            required={false}
+          />
+          <Field
+            label="Maintenance until (optional)"
+            name="maintenanceUntil"
+            type="datetime-local"
+            required={false}
+          />
+        </div>
       </Form>
-      <section className="card">
+      <section
+        className="card license-anchor"
+        id="license-signing"
+        tabIndex={-1}
+      >
         <h2>Signing requests</h2>
+        {!detail.requests.length && (
+          <p className="muted">
+            Prepare a request to export it for external signing.
+          </p>
+        )}
         {detail.requests.map((r) => (
           <div className="grant" key={r.id}>
             <strong>Request {r.id}</strong>
@@ -246,6 +234,75 @@ export function LicensePanel({
         ))}
       </section>
       <GrantImport detail={detail} busy={busy} mark={mark} save={save} />
+      <section
+        className="card license-anchor"
+        id="license-grants"
+        tabIndex={-1}
+      >
+        <h2>Grant history</h2>
+        {org.edition === 'saas' && (
+          <p>
+            Apply a verified grant explicitly for hosted access. Check the
+            operation receipt to confirm application.
+          </p>
+        )}
+        {org.edition === 'offline' && (
+          <p>
+            Use the signed download for local installation. Handoff reports are
+            operator records.
+          </p>
+        )}
+        {!detail.grants.length && (
+          <p className="muted">No signed grants have been imported.</p>
+        )}
+        {detail.grants.map((g) => (
+          <div className="grant" key={g.id}>
+            <strong>
+              Sequence {g.sequence} · {g.claims.kind}
+            </strong>
+            <span>
+              Valid {localDateTime(g.claims.startsAt)} →{' '}
+              {g.claims.expiresAt
+                ? localDateTime(g.claims.expiresAt)
+                : 'Perpetual'}
+            </span>
+            <span>Maintenance: {g.claims.maintenanceUntil ?? 'none'}</span>
+            <button
+              onClick={() =>
+                download('signed-grant-' + g.sequence + '.json', g.envelope)
+              }
+            >
+              Download signed grant
+            </button>
+            {org.edition === 'saas' && g.id === latest?.id && (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    !confirm(
+                      'Apply sequence ' +
+                        g.sequence +
+                        ' now? It replaces the current grant. Starts ' +
+                        g.claims.startsAt +
+                        '; expires ' +
+                        (g.claims.expiresAt ?? 'never') +
+                        '. A future or expired grant makes business changes read-only.',
+                    )
+                  )
+                    return;
+                  void save(base + '/apply', {
+                    grantId: g.id,
+                    requestKey: requestKey(),
+                  }).catch(() => {});
+                }}
+              >
+                Apply approved grant
+              </button>
+            )}
+          </div>
+        ))}
+        <Table rows={detail.delivery} />
+      </section>
       {org.edition === 'offline' && (
         <Form
           title="Record offline handoff"

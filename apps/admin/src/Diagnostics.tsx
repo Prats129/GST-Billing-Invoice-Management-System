@@ -47,15 +47,21 @@ export function Diagnostics({ value }: { value: PlatformDiagnostics }) {
         check again. These checks do not change configuration, resume operations
         or verify a customer installation.
       </p>
-      <ul>
+      <ul className="diagnostic-checks">
         {value.checks.map((check) => (
           <li key={check.code}>
-            <strong>
+            <span
+              className={
+                check.state === 'ready'
+                  ? 'badge badge-green'
+                  : 'badge badge-amber'
+              }
+            >
               {check.state === 'ready' ? 'Passed' : 'Action needed'}
-            </strong>
-            {' · '}
-            {diagnosticGuidance[check.code]}
-            <small> ({check.code})</small>
+            </span>
+            <div>
+              {diagnosticGuidance[check.code]} <small>({check.code})</small>
+            </div>
           </li>
         ))}
       </ul>
