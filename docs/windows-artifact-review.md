@@ -108,3 +108,53 @@ gap; minified browser banners are not treated as the full license text.
 
 No external issue/comment/email was posted during this review. A responsible
 publisher must obtain missing records and make the final redistribution decision.
+
+## PostgreSQL 18.7-4 follow-up, 2026-12-22
+
+EDB lists an official Windows x64 ZIP for PostgreSQL 18.7-4 and publishes its
+[SHA-256 checksum](https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip.sha256).
+It remains a candidate for review within the installer's supported PostgreSQL 18
+major version. Keep the existing package pins until the review is complete.
+
+- The [tagged dependency list](https://github.com/EnterpriseDB/edb-installers/blob/REL_18_7-4/server/packages-win64.txt)
+  still lists gettext 0.19.8, libiconv 1.19 and wxWidgets 3.2.12. The
+  [tagged copy script](https://github.com/EnterpriseDB/edb-installers/blob/REL_18_7-4/server/scripts/windows/compile.ps1)
+  copies the gettext, libiconv and wxWidgets DLLs and omits the old winpthreads
+  copy step. The [release changelog](https://github.com/EnterpriseDB/edb-installers/blob/REL_18_7-4/changelog.md)
+  confirms that gettext no longer needs winpthreads and documents updated
+  gettext and libiconv license notices. It also says a later revision stopped
+  deleting winpthreads during upgrades because PostGIS uses it. The official ZIP's
+  central directory lists `libwinpthread-1.dll` only under pgAdmin, outside the
+  paths kept by our server/tools derivation. It also lists both PostgreSQL notice
+  files and eight wxWidgets DLLs under `pgsql/bin/`, which the derivation retains.
+  This inspection used an HTTP range read after the full download timed out.
+  The full ZIP still needs to be downloaded and verified against EDB's checksum.
+- EDB's [source catalog](https://www.enterprisedb.com/modified-gpl) lists gettext
+  0.19.8 and libiconv 1.15. The package list and PostgreSQL copy steps identify
+  build inputs. The exact source archives, dependency build recipes and any
+  patches tied to the 18.7-4 gettext and libiconv DLLs still need to be confirmed,
+  along with the notices for the retained wxWidgets DLLs.
+  [EDB's build instructions for PostgreSQL 17.12-1](https://github.com/EnterpriseDB/edb-installers/issues/754)
+  are a lead, but refer to a different archive and libiconv version.
+- EDB documents an x64 Visual C++ 2015–2022 runtime requirement for the
+  [18.7-4 Windows binaries](https://github.com/EnterpriseDB/edb-installers/issues/852).
+  Include a prerequisite check in clean-VM acceptance because GST uses the ZIP
+  payload and does not run EDB's installer.
+
+The vendor request can now focus on the matching source, patches, build recipes
+and license notices for `libintl-9.dll` and `libiconv-2.dll` in the 18.7-4 x64 ZIP,
+plus the official notice materials for the retained wxWidgets DLLs. Supply the
+archive checksum so EDB can identify the exact revision. The distribution
+approval remains pending.
+
+Draft for the publisher to send if needed:
+
+> We are reviewing `postgresql-18.7-4-windows-x64-binaries.zip` for inclusion in
+> our Windows installer. Its published SHA-256 is
+> `c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347`.
+> Could you point us to the source archives and dependency build instructions
+> (including any patches) that correspond to `libintl-9.dll` and `libiconv-2.dll`
+> in this ZIP, and to the license and copyright notices for its wxWidgets DLLs?
+> We found the tagged package list and the PostgreSQL copy script. A link to
+> the dependency build workflow or an existing source bundle for this revision
+> would help us complete our review.

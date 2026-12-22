@@ -1,5 +1,16 @@
 # Review coverage
 
+## Windows bundle vendor review follow-up — 2026-12-22
+
+Reviewed EDB's official PostgreSQL 18.7-4 Windows x64 checksum, tagged dependency
+list and packaging script. A range read of the ZIP's central directory found
+winpthreads only under pgAdmin, which our bundle excludes. The full archive
+download timed out, so the published checksum has yet to be verified against the
+complete archive. Evidence for the exact gettext and libiconv builds and retained
+wxWidgets notices still needs to be completed. Recorded a draft vendor request and
+the Visual C++ runtime prerequisite in the
+[artifact review](windows-artifact-review.md). Bundle approval remains pending.
+
 ## Astra redesign baseline
 
 Reviewed `fa8adcb` on `dev`. The starting Git worktree and index were clean,
