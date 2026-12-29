@@ -30,7 +30,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm build:packages && pnpm -r typecheck && tsc -p tsconfig.tests.json",
     "test": "pnpm build:packages && vitest run --project unit",
-    "test:integration": "pnpm build:packages && vitest run --project integration",
+    "test:integration": "pnpm build:packages && pnpm --filter @gst/admin-api build && vitest run --project integration",
     "test:e2e": "playwright test",
     "db:generate": "pnpm --filter @gst/database db:generate",
     "db:migrate": "pnpm --filter @gst/database db:migrate",
