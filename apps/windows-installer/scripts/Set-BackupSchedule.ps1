@@ -24,7 +24,7 @@ function Get-TaskPath([string] $Value) {
     }
     return [IO.Path]::GetFullPath($Value)
 }
-function Assert-ProtectedTaskPath([string] $Path, [bool] $Private, [bool] $Writable) {
+function Assert-ProtectedTaskPath([string] $Path, [bool] $Private, [bool] $Writable, [Collections.Generic.HashSet[string]] $CheckedParents) {
     # Check ancestors too: a safe file ACL is insufficient if its parent can be
     # replaced by an untrusted account. Never change permissions implicitly.
     $item = Get-Item -LiteralPath $Path -Force
@@ -35,6 +35,7 @@ function Assert-ProtectedTaskPath([string] $Path, [bool] $Private, [bool] $Writa
         'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464',
         [Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
     while ($null -ne $item) {
+        if (-not $first -and $null -ne $CheckedParents -and $CheckedParents.Contains($item.FullName)) { break }
         if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Task paths must not traverse reparse points.' }
         $acl = Get-Acl -LiteralPath $item.FullName
         $owner = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
@@ -62,21 +63,26 @@ function Assert-ProtectedTaskPath([string] $Path, [bool] $Private, [bool] $Writa
             }
         }
         $first = $false
-        if ($item.PSIsContainer) { $item = $item.Parent } else { $item = $item.Directory }
+        if ($item.Attributes -band [IO.FileAttributes]::Directory) { $item = $item.Parent } else { $item = $item.Directory }
     }
 }
 function Assert-ProtectedTaskTree([string] $Path) {
     $pending = New-Object 'Collections.Generic.Stack[string]'
+    $checked = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     $pending.Push($Path)
+    Assert-ProtectedTaskPath $Path $false $false
+    $null = $checked.Add($Path)
     $visited = 0
     while ($pending.Count -gt 0) {
         $current = $pending.Pop()
-        Assert-ProtectedTaskPath $current $false $false
         foreach ($child in Get-ChildItem -LiteralPath $current -Force) {
             if (++$visited -gt 20000) { throw 'Unexpectedly large runtime tree. Review the packaged installation.' }
             # Audit before descending, so a junction is never followed.
-            Assert-ProtectedTaskPath $child.FullName $false $false
-            if ($child.PSIsContainer) { $pending.Push($child.FullName) }
+            Assert-ProtectedTaskPath $child.FullName $false $false $checked
+            if ($child.Attributes -band [IO.FileAttributes]::Directory) {
+                $null = $checked.Add($child.FullName)
+                $pending.Push($child.FullName)
+            }
         }
     }
 }

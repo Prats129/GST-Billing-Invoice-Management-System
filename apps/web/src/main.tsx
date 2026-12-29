@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
+import '@gst/ui/design.css';
 import './style.css';
 import './workspace.css';
-import './focused-workspace.css';
-import './theme.css';
+import './billing/invoices.css';
 import { applyAppearance } from './appearance.js';
 import { defaultAppearance } from '@gst/contracts';
 

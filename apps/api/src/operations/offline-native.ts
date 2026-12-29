@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { z } from 'zod';
 import { readCertificateOperationFile } from './certificate-replacement.js';
 import { certificateHash } from './certificate-probe.js';
@@ -147,8 +147,10 @@ async function launch(script: string) {
         maxBuffer: 16384,
         env: {
           SystemRoot: system,
+          SystemDrive: parse(system).root.slice(0, 2),
           WINDIR: system,
           PATH: join(system, 'System32'),
+          PATHEXT: '.COM;.EXE;.BAT;.CMD',
         },
       },
       (error, stdout) =>

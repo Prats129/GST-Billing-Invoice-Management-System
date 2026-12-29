@@ -1,5 +1,50 @@
 # Windows installer artifact boundary
 
+## Upstream PostgreSQL 18.7 test candidate, 2026-12-23
+
+Built PostgreSQL 18.7 x64 on the Windows laptop from PostgreSQL's official
+[source archive](https://www.postgresql.org/ftp/source/v18.7/). The downloaded
+archive matched its published SHA-256
+`19c2dc7d8520e10532d082b43c36c4d2dcc6cd9e40506c6f598e7338f84bbde7`.
+The build used MSVC 19.52.37032, Meson 1.13.1, Ninja 1.13.2, and WinFlexBison
+2.5.26. Git's Perl needed MSYS argument conversion disabled for compilation.
+Native language support was disabled, and configuration did not find OpenSSL,
+ICU or compression libraries. This build is an engineering candidate whose
+runtime dependencies and feature suitability need review before distribution.
+
+Verified a fresh SCRAM-authenticated loopback cluster, custom-format dump and
+restore, restored sample row, and clean shutdown using the compiled runtime.
+The packaged copy excludes PL/Python, development libraries and test files. Its
+ZIP has SHA-256 `d585448a4bca4d564a8b2a6aaf0da0b792ff986c485e48417d4f481312723c00`
+and is stored under `.local/postgres-source-18.7/bundle-inputs-reviewed/` with
+upstream copyright, build provenance, and the existing Node and WinSW notices.
+The test candidate does not use the EDB archive. Independent artifact approval
+and signing are still required. Review this exact inventory and the Windows C++
+runtime prerequisite before authorizing sealing. The existing EDB review below
+applies to the earlier candidate.
+
+The Windows x64 Billing build assembled successfully with these vendor inputs.
+The unsigned candidate passed vendor archive checks and the packaged API and web
+startup checks. Billing reported database readiness after applying the reviewed
+migrations to a fresh cluster from the extracted ZIP. The disposable cluster
+then shut down cleanly. The local `build-report.json` records the application
+inventory and release gates.
+
+`dumpbin /DEPENDENTS` confirmed a dependency on `VCRUNTIME140.dll` in the
+server, client library, dump and restore tools. Clean-machine acceptance must
+verify that the required x64 runtime is available. The laptop already had
+Visual Studio Build Tools installed.
+
+For this candidate, a fresh download of WinSW 2.12.0 NET461 matched the
+bundled executable. The WinSW, log4net and YamlDotNet notices matched their
+tagged upstream texts after normalizing line endings and trailing whitespace.
+WinSW's tagged build merges SharpZipLib only into NET20 and NET40, and the
+NET461 executable had no SharpZipLib marker. This supports the notice review
+for the exact variant in the bundle.
+[WinSW build](https://raw.githubusercontent.com/winsw/winsw/v2.12.0/src/WinSW/WinSW.csproj),
+[log4net notices](https://github.com/apache/logging-log4net/tree/rel/2.0.12),
+[YamlDotNet license](https://github.com/aaubry/YamlDotNet/blob/v8.1.2/LICENSE.txt).
+
 Reviewed 2026-11-03 to identify the concrete next dependency for initial
 installation. This is an artifact review note, not redistribution/signing approval
 or a replacement for the postponed Windows acceptance tests.
@@ -108,3 +153,53 @@ gap; minified browser banners are not treated as the full license text.
 
 No external issue/comment/email was posted during this review. A responsible
 publisher must obtain missing records and make the final redistribution decision.
+
+## PostgreSQL 18.7-4 follow-up, 2026-12-22
+
+EDB lists an official Windows x64 ZIP for PostgreSQL 18.7-4 and publishes its
+[SHA-256 checksum](https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip.sha256).
+It remains a candidate for review within the installer's supported PostgreSQL 18
+major version. Keep the existing package pins until the review is complete.
+
+- The [tagged dependency list](https://github.com/EnterpriseDB/edb-installers/blob/REL_18_7-4/server/packages-win64.txt)
+  still lists gettext 0.19.8, libiconv 1.19 and wxWidgets 3.2.12. The
+  [tagged copy script](https://github.com/EnterpriseDB/edb-installers/blob/REL_18_7-4/server/scripts/windows/compile.ps1)
+  copies the gettext, libiconv and wxWidgets DLLs and omits the old winpthreads
+  copy step. The [release changelog](https://github.com/EnterpriseDB/edb-installers/blob/REL_18_7-4/changelog.md)
+  confirms that gettext no longer needs winpthreads and documents updated
+  gettext and libiconv license notices. It also says a later revision stopped
+  deleting winpthreads during upgrades because PostGIS uses it. The official ZIP's
+  central directory lists `libwinpthread-1.dll` only under pgAdmin, outside the
+  paths kept by our server/tools derivation. It also lists both PostgreSQL notice
+  files and eight wxWidgets DLLs under `pgsql/bin/`, which the derivation retains.
+  This inspection used an HTTP range read after the full download timed out.
+  The full ZIP still needs to be downloaded and verified against EDB's checksum.
+- EDB's [source catalog](https://www.enterprisedb.com/modified-gpl) lists gettext
+  0.19.8 and libiconv 1.15. The package list and PostgreSQL copy steps identify
+  build inputs. The exact source archives, dependency build recipes and any
+  patches tied to the 18.7-4 gettext and libiconv DLLs still need to be confirmed,
+  along with the notices for the retained wxWidgets DLLs.
+  [EDB's build instructions for PostgreSQL 17.12-1](https://github.com/EnterpriseDB/edb-installers/issues/754)
+  are a lead, but refer to a different archive and libiconv version.
+- EDB documents an x64 Visual C++ 2015–2022 runtime requirement for the
+  [18.7-4 Windows binaries](https://github.com/EnterpriseDB/edb-installers/issues/852).
+  Include a prerequisite check in clean-VM acceptance because GST uses the ZIP
+  payload and does not run EDB's installer.
+
+The vendor request can now focus on the matching source, patches, build recipes
+and license notices for `libintl-9.dll` and `libiconv-2.dll` in the 18.7-4 x64 ZIP,
+plus the official notice materials for the retained wxWidgets DLLs. Supply the
+archive checksum so EDB can identify the exact revision. The distribution
+approval remains pending.
+
+Draft for the publisher to send if needed:
+
+> We are reviewing `postgresql-18.7-4-windows-x64-binaries.zip` for inclusion in
+> our Windows installer. Its published SHA-256 is
+> `c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347`.
+> Could you point us to the source archives and dependency build instructions
+> (including any patches) that correspond to `libintl-9.dll` and `libiconv-2.dll`
+> in this ZIP, and to the license and copyright notices for its wxWidgets DLLs?
+> We found the tagged package list and the PostgreSQL copy script. A link to
+> the dependency build workflow or an existing source bundle for this revision
+> would help us complete our review.

@@ -6,8 +6,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { createDatabase } from '@gst/database';
-import { createIsolatedTestDatabase } from '@gst/database/testing';
+import { createDatabase, trustedDevices } from '@gst/database';
+import {
+  createIsolatedTestDatabase,
+  setTestDatabaseToPhase5,
+} from '@gst/database/testing';
 import {
   createEncryptedBackup,
   prepareRecovery,
@@ -118,11 +121,18 @@ beforeAll(async () => {
       fixture,
       parseConfig({ NODE_ENV: 'test', DATABASE_URL: source.connectionString }),
     );
-    await new OrganizationsService(identity).provisionOwner({
+    const owner = await new OrganizationsService(identity).provisionOwner({
       organizationName: 'Backup snapshot',
       email: 'switch-owner@example.test',
       name: 'Owner',
       password: 'Recovery switch fixture password 2026!',
+    });
+    await fixture.db.insert(trustedDevices).values({
+      userId: owner.userId,
+      edition: 'offline',
+      tokenHash: 'ef'.repeat(32),
+      credentialHash: 'ab'.repeat(32),
+      expiresAt: new Date(Date.now() + 86400000),
     });
   } finally {
     await fixture.close();
@@ -240,6 +250,7 @@ test.skipIf(!tools)(
     const runtime = createDatabase(runtimeUrl());
     try {
       await runtime.ready();
+      expect(await runtime.db.select().from(trustedDevices)).toHaveLength(0);
       const identity = new IdentityService(
         runtime,
         parseConfig({ NODE_ENV: 'test', DATABASE_URL: runtimeUrl() }),
@@ -510,12 +521,12 @@ test.skipIf(!tools)(
     // manufacture current-release compatibility for another test.
     const oldDigest = await migrationDigest(5);
     const targetDigest = await migrationDigest();
-    await at(sourceName, async (db) => {
-      await db.query('DROP TABLE public.organization_entitlements');
-      await db.query(
-        'DELETE FROM drizzle.__drizzle_migrations WHERE id=(SELECT max(id) FROM drizzle.__drizzle_migrations)',
-      );
-    });
+    const historicalFixture = createDatabase(source!.connectionString);
+    try {
+      await setTestDatabaseToPhase5(historicalFixture);
+    } finally {
+      await historicalFixture.close();
+    }
     const backup = {
       connectionString: source!.connectionString,
       installationId,

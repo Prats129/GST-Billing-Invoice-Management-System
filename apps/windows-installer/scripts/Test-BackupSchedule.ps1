@@ -48,7 +48,8 @@ if ($nativeDefinition.Principal.UserId -ne $parameters.BackupAccountSid -or $nat
         $attributes = [IO.FileAttributes]::Directory
         if ($script:testReparse) { $attributes = $attributes -bor [IO.FileAttributes]::ReparsePoint }
         $parent = $null
-        if ($LiteralPath -eq 'C:\test') { $parent = [PSCustomObject]@{ FullName = 'C:\'; Attributes = [IO.FileAttributes]::Directory; PSIsContainer = $true; Parent = $null } }
+        # Walking .Parent returns a directory without PowerShell provider properties.
+        if ($LiteralPath -eq 'C:\test') { $parent = [PSCustomObject]@{ FullName = 'C:\'; Attributes = [IO.FileAttributes]::Directory; Parent = $null } }
         return [PSCustomObject]@{ FullName = $LiteralPath; Attributes = $attributes; PSIsContainer = $true; Parent = $parent }
     }
     function Get-Acl {
@@ -97,7 +98,7 @@ if ($nativeDefinition.Principal.UserId -ne $parameters.BackupAccountSid -or $nat
     $script:testUnsafeChild = $true
     function Get-ChildItem {
         param($LiteralPath, [switch]$Force)
-        return [PSCustomObject]@{ FullName = 'C:\tree\unsafe.dll'; PSIsContainer = $false }
+        return [PSCustomObject]@{ FullName = 'C:\tree\unsafe.dll'; Attributes = [IO.FileAttributes]::Archive }
     }
     $rejected = $false
     try { Assert-ProtectedTaskTree 'C:\tree' } catch { $rejected = $true }

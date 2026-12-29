@@ -108,6 +108,17 @@ const artifact = z
     executables: z.record(z.string(), hash),
   })
   .strict();
+export function isSupportedPostgresOrigin(postgres: {
+  version: string;
+  origin: string;
+}): boolean {
+  return (
+    postgres.origin.startsWith('https://get.enterprisedb.com/postgresql/') ||
+    postgres.origin ===
+      `https://ftp.postgresql.org/pub/source/v${postgres.version}/postgresql-${postgres.version}.tar.gz`
+  );
+}
+
 export const offlineArtifactReviewSchema = z
   .object({
     format: z.literal(1),
@@ -256,9 +267,7 @@ export async function prepareOfflineInstallation(configuration: unknown) {
       Number(review.node.version.split('.')[2]) < 1) ||
     !/^18\.(?:[6-9]|[1-9]\d+)$/.test(review.postgres.version) ||
     !review.node.origin.startsWith('https://nodejs.org/dist/') ||
-    !review.postgres.origin.startsWith(
-      'https://get.enterprisedb.com/postgresql/',
-    )
+    !isSupportedPostgresOrigin(review.postgres)
   )
     throw new Error('Approved supported vendor versions required.');
   const inventory = new Map(bundle.files.map((f) => [f.path, f]));

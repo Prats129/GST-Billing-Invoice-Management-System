@@ -78,4 +78,29 @@ if(@($script:effects|Where-Object {$_ -like 'remove-GSTBilling*' -or $_ -eq 'rem
     $script:firewallEnabled='False';Assert-Rejected {Assert-OfflineFirewall}
     $script:firewallEnabled='True';$script:firewallStatus='Stopped';Assert-Rejected {Assert-OfflineFirewall}
 }
-Write-Output 'PASS: mocked installer repeat refusal, stable service XML, exact ownership/confirmation, maintenance exclusion, preserving uninstall, firewall and stop failure. No machine changes.'
+& {
+    $state = @{ marker = $false; identity = 'foreign'; removed = $false }
+    function Test-Path {
+        param($LiteralPath,$ErrorAction)
+        if ($LiteralPath -eq 'C:\GST\data\gst-cluster.json') { return $state.marker }
+        return $LiteralPath -eq 'C:\GST\pg-init\init-password.txt'
+    }
+    function Get-Content {
+        param($LiteralPath,[switch]$Raw,$ErrorAction)
+        return @{ installationId = $state.identity; data = 'C:\GST\data' } | ConvertTo-Json
+    }
+    function Remove-Item {
+        param($LiteralPath,$ErrorAction)
+        if ($LiteralPath -cne 'C:\GST\pg-init\init-password.txt') { throw 'Unexpected cleanup target.' }
+        $state.removed = $true
+    }
+    Clear-OfflineBootstrapPassword $script:plan.config.root $script:plan.config.installationId
+    if ($state.removed) { throw 'Cleanup removed the password before initialization.' }
+    $state.marker = $true
+    Assert-Rejected { Clear-OfflineBootstrapPassword $script:plan.config.root $script:plan.config.installationId }
+    if ($state.removed) { throw 'Cleanup accepted another cluster identity.' }
+    $state.identity = $script:plan.config.installationId
+    Clear-OfflineBootstrapPassword $script:plan.config.root $script:plan.config.installationId
+    if (-not $state.removed) { throw 'Bootstrap password was not cleaned up.' }
+}
+Write-Output 'PASS: mocked installer repeat refusal, service XML, ownership, maintenance exclusion, preserving uninstall, firewall, stop failure and bootstrap password cleanup. No machine changes.'

@@ -1,0 +1,61 @@
+.gst-notification-stack {
+  position: fixed;
+  z-index: 10000;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(48dvh, 480px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.gst-notification {
+  flex: none;
+  pointer-events: auto;
+  padding: 11px 14px;
+  border: 1px solid var(--line, #cbd5e1);
+  border-inline-start: 4px solid var(--danger-text, #a52b43);
+  border-radius: var(--radius);
+  color: var(--text, #243449);
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.gst-notification[data-kind='success'] {
+  border-inline-start-color: var(--success-text, #166349);
+  pointer-events: none;
+}
+.gst-notification[data-kind='warning'] {
+  border-inline-start-color: var(--warning-text, #815312);
+}
+.gst-notification-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.gst-notification-heading > button {
+  pointer-events: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 4px 9px;
+  font-size: 22px;
+  line-height: 1;
+  min-height: 32px;
+  cursor: pointer;
+}
+.gst-notification-content .recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.gst-notification-content > p {
+  margin: 0;
+}

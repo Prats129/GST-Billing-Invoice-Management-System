@@ -50,14 +50,18 @@ reversible foundation details without changing those decisions.
 - The a4.v1 renderer escapes text and prints saved data in a script-free iframe,
   with an external versioned stylesheet and prominent warnings for drafts. No PDF
   service, remote assets or uploaded executable content is introduced.
-- Issuance remains blocked by the existing pending tax policy, independently of
-  RBAC and e-invoice settings. Full credit reversal preserves original amounts;
+- Ordinary invoice issuance follows the release scope above, independently of
+  RBAC and licensing. Full credit reversal preserves original amounts;
   partial credits and debits follow versioned original-value adjustment rules.
   Cancellation is an append-only record under a separate `invoices.cancel` grant;
   reported/IRP cancellation and tax-only/rate-changing notes remain unsupported.
   Bounded PNG logos are normalized by the browser and frozen into print snapshots.
-  Billing read/write/override permissions require privileged SaaS MFA; upgrades
-  insert permission definitions without silently expanding non-owner grants.
+  The 2026-11-06 MFA update makes ordinary billing permissions optional-MFA;
+  SaaS ownership and organization/member/role administration still require MFA.
+  Billing users can explicitly remember a personal browser for 30 days after MFA;
+  passwords remain required, and sensitive account changes require fresh proof.
+  Platform Admin continues requiring MFA at each new sign-in. Upgrades insert
+  permission definitions without silently expanding non-owner grants.
 
 Unresolved: e-invoice integration and correction/cancellation release scope, exact session/MFA
 policies, Windows compatibility matrix, installer redistribution and signing,
@@ -92,3 +96,15 @@ CI action major versions follow the current official
 [checkout](https://github.com/actions/checkout),
 [setup-node](https://github.com/actions/setup-node), and
 [pnpm setup](https://github.com/pnpm/action-setup) usage.
+
+## Platform Admin scope (2026-11-05)
+
+User-approved: one private platform owner with mandatory MFA; separate admin UI/API
+and database in this monorepo; online and offline directory; online onboarding and
+verified SaaS grant application; manual agreements, partial receipts, adjustments
+and balances; exact negotiated prices/dates; externally signed grants; reasoned
+SaaS write pause preserving reads/printing. Organization ownership is never
+platform authority. Publisher keys stay in encrypted offline custody, which is
+not yet prepared. No gateway, invoice-payment tracking, staff access, impersonation,
+feature-flag system, offline remote management or synchronization is introduced.
+Production hosting/signing and postponed native Windows acceptance remain separate.

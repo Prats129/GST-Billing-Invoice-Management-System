@@ -43,6 +43,9 @@ import type { View } from './workspace-navigation.js';
 import { ConnectionIndicator, ConnectionPanel } from './connection.js';
 import type { ConnectionState } from './connection.js';
 import { useAppearance } from './appearance.js';
+import { ErrorRecoveryContext, ErrorRecoveryActions } from './ErrorRecovery.js';
+import type { BillingRecovery } from './error-guidance.js';
+import { Notification } from '@gst/ui/notifications';
 
 function activityText(action: string) {
   const labels: Record<string, string> = {
@@ -81,8 +84,28 @@ export function Workspace({
       : info?.appearance;
   useAppearance(appearance);
   const identityRef = useRef<string | undefined>(undefined);
-  const [error, setError] = useState('');
+  const [error, setErrorState] = useState('');
+  const [errorCode, setErrorCode] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const setError = (message: string) => {
+    setErrorState(message);
+    setErrorCode('');
+  };
+  const [setupOpen, setSetupOpen] = useState(false),
+    [setupDirty, setSetupDirty] = useState(false);
+  const setupLeaveGuard = useRef<(() => boolean) | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setupLeaveGuard.current = setupOpen
+      ? () => {
+          if (busy) return false;
+          if (setupDirty && !confirm('Discard unsaved business setup changes?'))
+            return false;
+          setSetupOpen(false);
+          return true;
+        }
+      : null;
+  }, [setupOpen, setupDirty, busy]);
   const [organizations, setOrganizations] = useState<OrganizationSummary[]>([]);
   const [orgLoading, setOrgLoading] = useState(false);
   const [invitations, setInvitations] = useState<
@@ -167,6 +190,7 @@ export function Workspace({
     setView(next);
     lastRoute.current = nextRoute;
     setRoute(nextRoute);
+    if (!replace) window.scrollTo(0, 0);
     if (replace)
       window.history.replaceState(window.history.state, '', `#/${nextRoute}`);
     else window.location.hash = `/${nextRoute}`;
@@ -176,7 +200,9 @@ export function Workspace({
     setMemberOffset(0);
   }, []);
   useEffect(() => {
-    const changed = () => {
+    const changed = (event?: HashChangeEvent) => {
+      // A second navigation can update the URL before the first event runs.
+      if (event && event.newURL !== window.location.href) return;
       const next = currentView();
       const nextRoute = currentRoute();
       if (next === 'security' || next === 'system') {
@@ -188,7 +214,10 @@ export function Workspace({
         );
         return;
       }
-      if (settingsLeaveGuard.current && !settingsLeaveGuard.current()) {
+      if (
+        (setupLeaveGuard.current && !setupLeaveGuard.current()) ||
+        (settingsLeaveGuard.current && !settingsLeaveGuard.current())
+      ) {
         window.history.replaceState(
           window.history.state,
           '',
@@ -401,23 +430,30 @@ export function Workspace({
       active = false;
     };
   }, [activeView, canAudit, selected]);
-  async function run(action: () => Promise<void>) {
+  async function run(
+    action: () => Promise<void>,
+    success = 'Action completed.',
+  ) {
     setError('');
+    setSuccessMessage('');
     setBusy(true);
     try {
       await action();
+      setSuccessMessage(success);
     } catch (e) {
       setError(
         e instanceof ApiError
-          ? e.code === 'FORBIDDEN'
-            ? 'You do not have permission to make this change. Ask an organization owner for help.'
-            : e.message
+          ? e.message
           : 'This request could not be completed. Please try again.',
       );
+      setErrorCode(e instanceof ApiError ? e.code : '');
       if (
         e instanceof ApiError &&
-        [401, 403].includes(e.status) &&
-        e.code !== 'ENTITLEMENT_READ_ONLY'
+        [
+          'UNAUTHENTICATED',
+          'MFA_REQUIRED',
+          'PASSWORD_CHANGE_REQUIRED',
+        ].includes(e.code)
       ) {
         clearTenant();
         await refresh();
@@ -431,7 +467,8 @@ export function Workspace({
   const businessProps = {
     readOnly: Boolean(
       context?.entitlement &&
-      !['active', 'development'].includes(context.entitlement.status),
+      (context.entitlement.businessWritesPaused ||
+        !['active', 'development'].includes(context.entitlement.status)),
     ),
     basePath: `/organizations/${selected}`,
     permissions: context?.access.permissions ?? [],
@@ -466,18 +503,29 @@ export function Workspace({
     setMembers(nextMembers);
   }
   const formProps = { run, mutate, busy, onComplete: applySession };
+  const recoverError = (action: BillingRecovery) => {
+    if (action === 'setup') {
+      if (!context?.access.permissions.includes('organization.manage')) return;
+      if (activeView === 'business') {
+        document.getElementById('business-tax')?.focus();
+        return;
+      }
+      setError('');
+      setSetupOpen(true);
+    } else if (action === 'system') setConnectionOpen(true);
+    else if (
+      !unsaved.current ||
+      confirm(
+        'Reload the latest page? Unsaved changes will be discarded. Copy anything you want to keep first.',
+      )
+    )
+      location.reload();
+  };
   const errorBanner = error && (
-    <div className="error" role="alert">
-      <Icon name="info" size={19} />
+    <Notification message={error} onDismiss={() => setError('')}>
       <span>{error}</span>
-      <button
-        className="icon-button"
-        aria-label="Dismiss message"
-        onClick={() => setError('')}
-      >
-        <Icon name="close" size={17} />
-      </button>
-    </div>
+      <ErrorRecoveryActions message={error} />
+    </Notification>
   );
   const recovery = recoveryCodes.length > 0 && (
     <section className="recovery recovery-codes">
@@ -511,164 +559,113 @@ export function Workspace({
   if (!ready || !info)
     return (
       <main className="auth-shell">
-        <aside className="auth-story">
-          <Brand />
-          <div className="auth-story-content">
-            <span className="eyebrow">A WORKSPACE THAT WORKS FOR YOU</span>
-            <h2>
-              Your business.
-              <br />
-              Your people.
-              <br />
-              <em>One place.</em>
-            </h2>
-            <p>
-              Keep your team connected, your access organised, and your
-              workspace protected.
-            </p>
-            <div className="auth-illustration" aria-hidden="true">
-              <div className="illustration-line" />
-              <div className="auth-mini-card">
-                <span className="feature-icon">
-                  <Icon name="building" size={25} />
-                </span>
-                <div>
-                  <strong>Your organization</strong>
-                  <small>A shared space for your team</small>
-                </div>
-                <span className="illustration-check">
-                  <Icon name="check" size={16} />
-                </span>
-              </div>
-              <div className="auth-mini-bottom">
-                <Icon name="shield" size={20} />
-                <span>Access that stays in your control</span>
-              </div>
+        <Brand />
+        <div className="auth-panel">
+          {errorBanner}
+          {recovery}
+          {info === undefined ? (
+            <div className="loading-state" role="status">
+              <span className="spinner" />
+              Opening your workspace…
             </div>
-          </div>
-          <p className="auth-story-footer">
-            <Icon name="lock" size={15} />A private workspace for your business
-          </p>
-        </aside>
-        <div className="auth-main">
-          <div className="auth-mobile-brand">
-            <Brand />
-          </div>
-          <div className="auth-form-wrap">
-            <span className="auth-icon">
-              <Icon name={info ? 'shield' : 'lock'} size={26} />
-            </span>
-            {errorBanner}
-            {recovery}
-            {info === undefined ? (
-              <div className="loading-state" role="status">
-                <span className="spinner" />
-                Opening your workspace…
+          ) : info === null ? (
+            <>
+              <div className="auth-heading">
+                <h1>Sign in to your workspace</h1>
+                <p>Enter the email and password for your billing account.</p>
               </div>
-            ) : info === null ? (
-              <>
-                <div className="auth-heading">
-                  <p className="eyebrow">WELCOME BACK</p>
-                  <h1>Sign in to your workspace</h1>
-                  <p>Use your account details to continue.</p>
-                </div>
-                <form
-                  className="auth-form"
-                  onSubmit={(event) => {
-                    const data = formValues(event);
-                    const field =
-                      event.currentTarget.querySelector<HTMLInputElement>(
-                        'input[type="password"]',
-                      );
-                    if (field) field.value = '';
-                    void run(async () => {
-                      applySession(
-                        await securityRequest(
-                          '/auth/login',
-                          undefined,
-                          'POST',
-                          {
-                            email: formText(data, 'email'),
-                            password: formText(data, 'password'),
-                          },
-                        ),
-                      );
-                    });
-                  }}
-                >
-                  <label>
-                    Email
-                    <input
-                      type="email"
-                      name="email"
-                      required
-                      maxLength={254}
-                      autoComplete="username"
-                      placeholder="you@business.com"
-                    />
-                  </label>
-                  <label>
-                    Password
-                    <input
-                      type="password"
-                      name="password"
-                      required
-                      maxLength={128}
-                      autoComplete="current-password"
-                      placeholder="Enter your password"
-                    />
-                  </label>
-                  <button
-                    className="button button-primary button-full"
-                    disabled={busy}
-                  >
-                    {busy ? <span className="spinner" /> : 'Sign in'}
-                    <Icon name="arrow" size={18} />
-                  </button>
-                </form>
-                <div className="auth-help">
-                  <Icon name="info" size={16} />
-                  <span>
-                    Need an account? Ask your organization owner for access.
-                  </span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="auth-heading">
-                  <p className="eyebrow">PROTECT YOUR WORKSPACE</p>
-                  <h1>
-                    {info.mustChangePassword &&
-                    (!info.mfaEnabled || !info.mfaRequired)
-                      ? 'Choose your own password'
-                      : 'One more step to sign in'}
-                  </h1>
-                  <p>Signed in as {info.user.email}</p>
-                </div>
-                {info.mustChangePassword &&
-                (!info.mfaEnabled || !info.mfaRequired) ? (
-                  <PasswordChange {...formProps} forced />
-                ) : info.mfaEnabled ? (
-                  <MfaChallenge {...formProps} />
-                ) : (
-                  <MfaSetup {...formProps} />
-                )}
+              <form
+                className="auth-form"
+                onSubmit={(event) => {
+                  const data = formValues(event);
+                  const field =
+                    event.currentTarget.querySelector<HTMLInputElement>(
+                      'input[type="password"]',
+                    );
+                  if (field) field.value = '';
+                  void run(async () => {
+                    applySession(
+                      await securityRequest('/auth/login', undefined, 'POST', {
+                        email: formText(data, 'email'),
+                        password: formText(data, 'password'),
+                      }),
+                    );
+                  }, '');
+                }}
+              >
+                <label>
+                  Email
+                  <input
+                    type="email"
+                    name="email"
+                    required
+                    maxLength={254}
+                    autoComplete="username"
+                    placeholder="you@business.com"
+                  />
+                </label>
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    name="password"
+                    required
+                    maxLength={128}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                  />
+                </label>
                 <button
-                  className="button button-quiet"
+                  className="button button-primary button-full"
                   disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await mutate('/auth/logout');
-                      logout();
-                    })
-                  }
                 >
-                  <Icon name="logout" size={16} />
-                  Sign out
+                  {busy ? 'Signing in…' : 'Sign in'}
+                  <Icon name="arrow" size={18} />
                 </button>
-              </>
-            )}
-          </div>
+              </form>
+              <div className="auth-help">
+                <Icon name="info" size={16} />
+                <span>
+                  Need an account? Ask your organization owner for access.
+                </span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="auth-heading">
+                <h1>
+                  {info.mustChangePassword
+                    ? 'Choose your own password'
+                    : 'One more step to sign in'}
+                </h1>
+                <p>Signed in as {info.user.email}</p>
+              </div>
+              {info.mustChangePassword ? (
+                <PasswordChange
+                  {...formProps}
+                  forced
+                  mfaEnabled={info.mfaEnabled}
+                />
+              ) : info.mfaEnabled ? (
+                <MfaChallenge {...formProps} />
+              ) : (
+                <MfaSetup {...formProps} />
+              )}
+              <button
+                className="button button-quiet"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await mutate('/auth/logout');
+                    logout();
+                  })
+                }
+              >
+                <Icon name="logout" size={16} />
+                Sign out
+              </button>
+            </>
+          )}
           <footer className="auth-footer">
             <button
               className="status-button"
@@ -676,7 +673,6 @@ export function Workspace({
             >
               <ConnectionIndicator connection={connection} />
             </button>
-            <span>GST Billing workspace</span>
           </footer>
         </div>
         {connectionDialog}
@@ -722,13 +718,8 @@ export function Workspace({
       }
     />
   );
-  return (
-    <div
-      className={
-        'app-shell workspace-refresh focused-workspace' +
-        (collapsed ? ' sidebar-is-collapsed' : '')
-      }
-    >
+  const workspaceContent = (
+    <div className={'app-shell' + (collapsed ? ' sidebar-is-collapsed' : '')}>
       <a
         href="#main-content"
         className="skip-link"
@@ -809,19 +800,16 @@ export function Workspace({
         <main id="main-content" tabIndex={-1} className="workspace-content">
           <div className="page-heading">
             <div>
-              <p className="eyebrow">
-                {inBusinessSettings ? 'ORGANIZATION' : 'YOUR WORKSPACE'}
-              </p>
               <h1 id="page-title" tabIndex={-1}>
                 {inBusinessSettings
                   ? 'Business settings'
                   : viewInfo[activeView].title}
               </h1>
-              <p>
-                {inBusinessSettings
-                  ? 'Manage your organization details and team access.'
-                  : viewInfo[activeView].description}
-              </p>
+              {!inBusinessSettings &&
+                activeView !== 'overview' &&
+                !route.includes('/') && (
+                  <p>{viewInfo[activeView].description}</p>
+                )}
             </div>
             <div className="page-actions" ref={setPageActions} />
           </div>
@@ -846,19 +834,46 @@ export function Workspace({
               ))}
             </nav>
           )}
-          {!settingsTab && errorBanner}
+          {!settingsTab && !setupOpen && errorBanner}
+          {successMessage && (
+            <Notification
+              message={successMessage}
+              kind="success"
+              onDismiss={() => setSuccessMessage('')}
+            />
+          )}
           {!settingsTab && recovery}
-          {context?.entitlement &&
-            !['active', 'development'].includes(context.entitlement.status) && (
-              <div className="warning-note" role="status">
+          {context?.entitlement && businessProps.readOnly && (
+            <>
+              <p className="warning read-only">
+                Read-only access ·{' '}
+                {context.entitlement.businessWritesPaused
+                  ? 'Business changes are paused by your provider.'
+                  : context.entitlement.status === 'expired'
+                    ? 'Your plan has expired. Contact your provider to renew.'
+                    : 'Ask your provider to check your license.'}{' '}
+                You can still view and print permitted records.
+              </p>
+              <Notification
+                key={
+                  selected +
+                  context.entitlement.status +
+                  Boolean(context.entitlement.businessWritesPaused)
+                }
+                kind="warning"
+                message="This organization is read-only."
+              >
                 <strong>This organization is read-only.</strong>{' '}
-                {context.entitlement.status === 'expired'
-                  ? 'Your trial or subscription has expired. Contact your provider to renew.'
-                  : 'Your license or subscription needs attention. Contact the host or platform operator.'}{' '}
+                {context.entitlement.businessWritesPaused
+                  ? 'Your provider has paused business changes. Contact them for help.'
+                  : context.entitlement.status === 'expired'
+                    ? 'Your trial or subscription has expired. Contact your provider to renew.'
+                    : 'Your license or subscription needs attention. Contact the host or platform operator.'}{' '}
                 You can still view and print records you have permission to
                 access.
-              </div>
-            )}
+              </Notification>
+            </>
+          )}
           {invitations.length > 0 && (
             <section className="invitation-banner">
               <span className="feature-icon">
@@ -920,6 +935,7 @@ export function Workspace({
                       key={selected}
                       context={context}
                       info={info}
+                      readOnly={businessProps.readOnly}
                       navigate={navigate}
                     />
                   )}
@@ -936,7 +952,6 @@ export function Workspace({
                       reload={reloadTenant}
                       offset={memberOffset}
                       setOffset={setMemberOffset}
-                      error={error}
                       onClearError={() => setError('')}
                     />
                   )}
@@ -990,7 +1005,6 @@ export function Workspace({
                       reload={reloadTenant}
                       offset={roleOffset}
                       setOffset={setRoleOffset}
-                      error={error}
                       onClearError={() => setError('')}
                     />
                   )}
@@ -1062,10 +1076,6 @@ export function Workspace({
               )}
             </PageActionsContext>
           </UnsavedChangesContext>
-          <footer className="workspace-footer">
-            <span>GST Billing</span>
-            <span>Business workspace</span>
-          </footer>
         </main>
       </div>
       {mobileNav && (
@@ -1101,6 +1111,47 @@ export function Workspace({
         />
       )}
       {connectionDialog}
+      {setupOpen && context && (
+        <Dialog
+          title="Business setup"
+          wide
+          busy={busy}
+          onClose={() => {
+            if (
+              !setupDirty ||
+              confirm(
+                'Discard unsaved business setup changes? Your invoice will stay open.',
+              )
+            ) {
+              setSetupOpen(false);
+              setError('');
+            }
+          }}
+        >
+          <p>
+            Complete and save the business details here, then close this dialog
+            and calculate your invoice again. Your invoice entries stay on the
+            page behind it.
+          </p>
+          {errorBanner}
+          <UnsavedChangesContext.Provider value={setSetupDirty}>
+            <BusinessProfileScreen {...businessProps} />
+          </UnsavedChangesContext.Provider>
+        </Dialog>
+      )}
     </div>
+  );
+  return (
+    <ErrorRecoveryContext.Provider
+      value={{
+        message: error,
+        code: errorCode,
+        busy,
+        permissions: context?.access.permissions ?? [],
+        onAction: recoverError,
+      }}
+    >
+      {workspaceContent}
+    </ErrorRecoveryContext.Provider>
   );
 }

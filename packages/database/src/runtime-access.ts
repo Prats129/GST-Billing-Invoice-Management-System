@@ -31,6 +31,8 @@ const privileges: Privilege[] = [
 // automatic grants. Host recovery and schema migration stay operator-only.
 const policy: Record<string, readonly Privilege[]> = {
   organizations: ['SELECT', 'UPDATE'],
+  organization_write_controls: ['SELECT'],
+  owner_setup_tokens: ['SELECT', 'UPDATE'],
   organization_entitlements: ['SELECT'],
   business_profiles: ['SELECT', 'INSERT', 'UPDATE'],
   gst_registrations: ['SELECT', 'INSERT', 'UPDATE'],
@@ -45,6 +47,7 @@ const policy: Record<string, readonly Privilege[]> = {
   role_permissions: ['SELECT', 'INSERT', 'DELETE'],
   membership_roles: ['SELECT', 'INSERT', 'DELETE'],
   sessions: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  trusted_devices: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   mfa_credentials: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   mfa_recovery_codes: ['SELECT', 'INSERT', 'DELETE'],
   owner_recovery: [],

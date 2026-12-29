@@ -1,5 +1,482 @@
 # Review coverage
 
+## Repository hygiene and dependency maintenance
+
+Updated setup entry points in the README and checked the local Git index and
+history for environment files, private-key files and backup archives by path.
+Only the two environment examples matched. Verified the ignore rules against
+local profiles, browser test state, caches and generated Windows launchers.
+
+Updated Argon2 to 0.45.3 and the `cross-spawn` override to 7.1.2. The latter
+fixes Windows batch shim path resolution, which the native install needs.
+Updated React types across both frontends and the shared UI package, plus
+Supertest and tsx. The frozen install, native Argon2 install and hash/verify
+check, production audit, formatting, lint, type checks, four application builds
+and 328 unit tests passed on Windows.
+
+The integration run against a disposable Windows PostgreSQL cluster reported
+92 passed, four failed and seven skipped. Billing security and Platform Admin
+integration tests passed. Guided setup timed out during the database replacement
+case. Two recovery-switch cases and one recovery runtime-access case also failed.
+Two teardown hooks timed out. These failures still need confirmation against
+the CI PostgreSQL environment. Docker was unavailable locally.
+
+## Windows bundle vendor review follow-up — 2026-12-22
+
+Reviewed EDB's official PostgreSQL 18.7-4 Windows x64 checksum, tagged dependency
+list and packaging script. A range read of the ZIP's central directory found
+winpthreads only under pgAdmin, which our bundle excludes. The full archive
+download timed out, so the published checksum has yet to be verified against the
+complete archive. Evidence for the exact gettext and libiconv builds and retained
+wxWidgets notices still needs to be completed. Recorded a draft vendor request and
+the Visual C++ runtime prerequisite in the
+[artifact review](windows-artifact-review.md). Bundle approval remains pending.
+
+## Astra redesign baseline
+
+Reviewed `fa8adcb` on `dev`. The starting Git worktree and index were clean,
+and the local `origin/dev` reference matched HEAD. The
+[redesign brief](ui-redesign-project-handoff.md) and status corrections in the
+runbooks are the only source changes from this review.
+
+Both browser apps built and ran against disposable PostgreSQL 18.6 databases.
+Build, type checking, lint, formatting, configuration syntax, all 326 unit
+tests and 52 focused Billing and Platform Admin integration tests passed.
+Platform Admin passed four Chrome scenarios. Billing passed nine workspace UI
+scenarios in Chrome and all seven live workflows in separate Chrome and Edge
+runs. The initial combined Chrome run timed out waiting for Billing API
+readiness. Another Chrome attempt lost the Business setup dialog after Escape
+while the test expected its unsaved edits to stay in the dialog. The failure
+did not recur in the subsequent Chrome and Edge runs. Keep that interaction
+in the redesign regression checklist.
+
+The broad integration sweep reported 99 passed, three failed and one opt-in
+installer test skipped. Two backup workflow cases timed out during the sweep.
+All five cases in that file passed when run alone through
+`pnpm test:integration`. The third failure came from invoking Vitest directly.
+The host CLI test uses pnpm's script context and passed in the focused run
+through `pnpm test:integration`. The successful results span separate runs.
+
+The Windows launcher compiled and rendered off-screen. Native install, reboot
+and LAN acceptance remain postponed. The browser checks used synthetic data
+and separate loopback servers. The ordinary local profiles were checked for
+configuration syntax only.
+
+## VM testing deferred — 2026-11-12
+
+At the owner's request, preserved the VM discussion and resume checklist in
+[Windows VM testing](windows-vm-testing.md). Recorded measured hardware separately
+from the owner's estimated free RAM, the temporary-use decision, internal
+self-signing versus production signing, verified preview results and unperformed
+host/client acceptance. Linked it from the Batch 5 plan and maintenance guide.
+This is documentation only: no VM installation, key/trust creation, host changes
+or new acceptance claim. VM work remains postponed until the owner resumes it.
+
+## Internal Windows code signing — 2026-11-12
+
+Added publisher/test-only certificate creation, fixed-launcher signing, explicit
+CurrentUser test-trust/removal and strict verification. Keys are non-exportable in
+the Windows signing user's My store; no private key/password enters the app,
+bundle, command arguments or JSON. Certificate SHA-256 is checked against the
+embedded launcher pin, runtime inventory and unsigned build hash. Sign attempts
+are recorded outside the runtime before mutation; existing attempts/signatures
+are refused. Internal builds carry an explicit INTERNAL TEST ONLY window label.
+No alternate native trust mode or signature bypass was added. Production signing
+and actual isolated host/client acceptance remain open.
+
+Checkpoint: the real ephemeral signing test passed without importing root trust
+or running the signed executable. The test key was deleted afterward. It checked
+non-exportability, real signing, wrong pins, overwrite refusal, runtime tampering,
+untrusted verification denial and WhatIf trust/removal with an unchanged Root
+store. The signing test exposed an existing strict-mode parent-directory bug in
+`Assert-OfflinePath`; checking the actual DirectoryInfo type fixes traversal
+without relaxing owner/ACL/reparse checks. Shared-writable repository ancestors
+were correctly refused; private LocalAppData fixtures are used instead.
+
+The signing command is available as `pnpm signing:internal`; the full procedure
+is in [Internal Windows signing](internal-windows-signing.md). CI runs the
+ephemeral signing test with trust/removal in WhatIf mode. Native preview checks
+also require the INTERNAL TEST ONLY title. Actual trusted verification and
+trust/removal on a disposable account are intentionally not claimed as tested.
+
+Final checks: 34 focused packaging/installer/lifecycle unit tests passed; test
+TypeScript checking and targeted issuer lint passed. Native compilation/rendering,
+PowerShell syntax parsing and mocked retained-data repair regression passed. The
+final real signing test passed after added unlisted-file rejection; its positive
+Valid-status decision is mocked, while real untrusted verification is rejected.
+Ephemeral key removal was confirmed. No production certificate, persistent test
+key, root trust, services or live database state were created. Documentation
+formatting and whitespace checks passed. Existing staging was preserved.
+
+## Batch 5 remaining guidance — 2026-11-12
+
+Resumed from the staged lifecycle tool without changing the index. Added read-only
+installation suggestions (new standard folder, available-port observation, single
+private IPv4 interface and its real mask), explicit review and editable inputs.
+Multiple interfaces require an operator choice; no network settings are changed.
+Backup preparation now guides standard local account creation in Windows settings
+and verifies effective batch-logon policy before saving its DPAPI credential.
+No account, group membership or machine policy is silently changed. A consolidated
+connection guide combines the saved origin, configured public certificate identity
+and client CA instructions, keeping server and CA fingerprints distinct.
+
+Checkpoint: native compilation/pure safety checks/off-screen form creation,
+mocked backup-policy decisions and lifecycle-host decisions passed. These checks
+did not perform an actual account logon, installation or trust-store mutation.
+Final verification: all 27 focused lifecycle/certificate/packaging unit tests
+passed. Real ephemeral DER/PEM identity and CA fingerprint checks passed; WhatIf
+left the trust store unchanged. Native warning-as-error compilation, pure
+path/signature/subnet checks, off-screen form rendering, mocked lifecycle and
+backup-policy decisions, existing backup-schedule checks and parsing all 33
+PowerShell files passed. The actual Windows logon binding compiled, but no real
+account authentication or policy change was performed. Documentation formatting
+and diff whitespace checks passed. No dependency, tenant API or schema changes
+were needed. The staged snapshot was preserved; follow-up changes remain unstaged.
+Production Authenticode signing and disposable host/client acceptance remain
+external gates; local results do not establish full commercial completion.
+
+## Windows lifecycle interface — batch 5 (2026-11-12, core implemented; full scope open)
+
+Follow-up scope review: the earlier "local engineering complete" label was too
+broad. Comparing the implementation with inventory C1–C9 identified three partial
+engineering items: safe installation candidate discovery, guided backup-account/
+scheduler-policy preparation and validation, and a consolidated LAN connection/
+certificate-identity guide. The native task forms and existing engines are wired,
+but those forms still require manual deployment inputs. Updates support reviewed
+immediate execution; no future automatic update scheduler is implemented.
+Production signing and real host/client acceptance are additional external gates.
+The precise mapping is in [Windows maintenance](windows-maintenance.md#coverage-against-the-approved-plan).
+This follow-up reviewed the complete staged/unstaged/new-file set; no unrelated
+dependency, financial-rule, tenant-API or schema change was found. No production
+code was removed or changed during this review.
+
+Resumed the four staged draft files from the interrupted session. Reviewed the
+project architecture/decisions, all six operations batches, installer/repair,
+backup, certificate, update/recovery, publisher assembly and CI boundaries. The
+draft is not release-ready: native launch integrity, argument handling,
+installation preview, recovery and packaging need completion before verification.
+Preserve the staged snapshot while correcting working files. No deployment,
+service, firewall, trust-store or live database mutation is part of local checks.
+Production Authenticode credentials and disposable Windows acceptance remain the
+existing external inputs. Further checkpoints will record actual test results.
+
+Slice 1: replaced the incomplete draft with a fixed host facade and independent
+native maintenance runtime. Eight focused tests passed for strict action/path
+contracts, read-only previews, signing-key rejection, changed-plan rejection,
+maintenance exclusion, safe status, grant binding and saved maintenance recovery.
+The .NET Framework launcher compiled locally; pure path/argument checks,
+unsigned-Authenticode rejection and off-screen form construction passed. These
+checks did not elevate or execute a host action. Added publisher assembly with
+embedded inventory/signing identity, per-action runtime verification, sanitized
+child environments, bounded stdin/progress/results, approval digests, native
+credential/owner preparation and explicit CA trust. Manual backup uses the
+existing owned scheduled task so update stop checks observe the same job.
+At this checkpoint, final fault/regression checks and documentation remained.
+
+Final local scope: native forms now drive existing installation, signed license,
+owned scheduled backup, forward-copy update, certificate replacement, exact
+retained-data repair, preserving uninstall and interrupted maintenance/certificate/
+update recovery. Owner input and DPAPI backup credentials can be prepared through
+the native interface. The tool has no customer HTTP endpoint. Its separate signed
+runtime can run when the installed application/database is unavailable; missing
+identity or incomplete initial-install evidence still requires operator inspection.
+
+The final review tightened approval binding: execute the reviewed installation/
+grant snapshot, recheck retained identity and repair inputs, compare staged update
+inventory to the reviewed package, and preserve the reviewed recovery fingerprint.
+Certificate replacement accepts an optional exact key/chain pin before acquiring
+maintenance, preserving the existing CLI contract. CA import uses the exact checked
+bytes rather than reopening a replaceable file. Local status refuses a name that
+no longer resolves to the same private/loopback host. Native runtime checking
+rejects extra modules, unsafe ACLs and reparse paths, uses System32 signature
+verification, disposes identity handles and caches ancestor checks without skipping
+each directory's own write checks.
+
+Verification: the complete unit suite passed 323 tests. The final targeted
+packaging/TLS/facade sweep verified 27 distinct checks across the sweep and the
+corrected 10/10 facade rerun; its initial failure was incomplete PostgreSQL metadata
+in the new positive-update fixture, now fixed. The certificate test exercises real
+temporary HTTPS and rejects changed approved material before stopping a service.
+The publisher test builds a real native executable around an inert Node ZIP and
+ephemeral sealed release, checks the embedded inventory and refuses output reuse.
+All workspace/test type checks and all four application production builds passed.
+Final API/test type checking, repository lint/format and whitespace checks passed.
+
+Native compilation, pure argument/path and unsigned-signature rejection, off-screen
+form rendering, all 32 PowerShell syntax checks, mocked lifecycle/task decisions,
+existing update-service and full repair-flow decisions passed. A real ephemeral
+CA/fingerprint test passed with WhatIf and confirmed the Windows root store was
+unchanged. The off-screen launcher image was inspected. Initial sandbox child-
+process restrictions were resolved by rerunning the affected checks with approved
+process access; no runtime checks or project engine requirements were weakened.
+CI now includes native compilation and the safe lifecycle/CA tests; remote CI
+itself was not run in this session.
+
+No new dependencies, schema migrations, live database changes, runtime environment
+edits, real account creation, privileged service/task/firewall/trust changes,
+Git staging or commits were performed. The user's four-file staged draft remains
+intact in the index; stage the complete current working-tree set together for the
+finished implementation. Small ignored native build fixtures remain under .local
+for inspection. Separate browser/database integration suites were not rerun in
+this batch; customer/Admin web screens and database rules were not changed.
+
+The commercial Batch 5 acceptance condition remains OPEN: the user still needs
+the real code-signing certificate/authority and postponed disposable Windows host
+plus separate client to prove valid-signed execution, native installation/accounts/
+ACLs, task credentials, reboot/LAN, failure/recovery/update/repair and preserving
+uninstall. The unsigned local candidate refuses host execution. See
+[Windows Setup & Recovery](windows-maintenance.md); no production release or
+real Windows lifecycle acceptance is claimed by the local engineering result.
+
+## Backup and recovery operations — batch 4 (2026-11-08)
+
+Started from a clean working tree. Reviewed customer encrypted backup/restore,
+quarantine, runtime provisioning and switch engines, platform restore drill,
+worker authority, private setup profiles and operations diagnostics. Privileged
+execution stays host-only: the running Admin API must not gain backup credentials
+or a generic command executor. Reuse customer archive/tool safeguards; add a
+separate platform schema adapter, protected reusable profiles, durable job/status
+evidence and guided recovery/reconciliation. No automatic retention policy or
+live production cutover is authorized by this implementation. Results and
+remaining deployment/Windows boundaries will be recorded after each slice.
+
+Slice 1 checkpoint: both new status/profile unit tests and all four focused
+workflow integration tests passed against a new disposable PostgreSQL 18
+container. The drills exercised real customer/platform encrypted archives,
+domain rejection, serialized jobs, database-OID checks, sealed platform recovery,
+copied-session revocation, source preservation, immutable audit history,
+read-only missing-receipt reconciliation, interruption acknowledgement and
+tampered/failed backup status. Focused lint found a control-character-regex style
+issue and a type-only import, now corrected. Broader regression checks follow.
+
+Delivered local host workflows: `backup:guided` prepares protected profiles with
+existing/new backup identity review, exact source cluster/OID pinning, approved
+tool selection and explicit recovery-kit acknowledgement. Fixed actions create
+encrypted archives and perform real isolated restore drills, verify/export
+encrypted copies without overwrite, record interruption/candidate evidence,
+inventory marked owned databases and guide the existing Billing runtime/switch
+engines. Platform recovery uses its own migration/table/trigger/financial checks,
+revokes copied sessions and disables processing in the sealed candidate. Bounded
+read-only reconciliation reports SaaS receipt/payload/history discrepancies and
+missing installed grants without modifying either ledger or publisher authority.
+
+The Admin Operations panel reads only a separate sanitized publication. It has
+no backup credentials, key/archive access or command/restore endpoint. Reports
+show observation times, age policy and actionable fixed failure categories;
+stale, missing, changed, incompatible and unconfirmed outcomes fail closed.
+Optional publication updates after jobs; no retention/deletion policy or scheduler
+is silently installed. The new platform archive extension is excluded from Git,
+Docker contexts and customer runtime packages.
+
+Verification: full unit suite passed 313 tests before the final export-helper
+extraction; all three final focused status/profile/export unit tests passed.
+The integration sweep passed 101 tests, with one existing opt-in installer test
+skipped and one host-CLI test rejecting the direct Vitest command because it
+requires pnpm's `npm_execpath`. Rerunning the complete 21-test security file via
+the documented `pnpm test:integration` command passed, covering all 102 enabled
+integration tests across the sweep and focused rerun. This includes five new
+workflow drills (automatic sanitized publication, locked/mismatched targets,
+platform quarantine/reconciliation, interrupted/tampered outcomes and guided
+Billing switch confirmations). All 20 Chrome Billing/Admin browser tests passed,
+including missing/unconfirmed report guidance and absence of privileged controls.
+Workspace/test type checks and all app builds passed. After final export and
+distribution-exclusion changes, all 12 focused export/status/Windows packaging
+unit tests, test/tool type checking, repository lint and formatting passed again.
+No new dependencies or database migrations were added. Final diff whitespace
+checks passed. The disposable test container was stopped after verification.
+
+The interactive Windows terminal smoke test displayed the menu and exited on
+Ctrl+C without creating a profile or changing a database. Full interactive
+provisioning, native PostgreSQL/scheduled service-account execution, live recovery,
+reboot/LAN behavior and production deployment were not exercised. Tests use a
+new disposable PostgreSQL container, isolated databases, private fixtures and
+ephemeral keys; existing customer/platform databases and private environments
+are untouched. A single scoped lint exception preserves only a safe failure
+category as cause instead of retaining credential-bearing driver errors.
+
+See [guided backup and recovery](guided-backup-recovery.md). Platform live cutover
+and authority re-enablement remain reviewed host procedures after reconciliation;
+publisher/offline-delivery review, protected storage custody and retention/alert
+decisions cannot be invented by the assistant. Actual scheduler deployment and
+Windows lifecycle interfaces remain in their original later/deployment scope.
+
+## Commercial guide placement (2026-11-08)
+
+Moved the full commercial workflow guide into the organization's Overview tab.
+Subscription, Payments, Licenses and Activity retain their existing contextual
+instructions without repeating the guide. No commercial or license logic changed.
+Admin type checking, focused ESLint, formatting and diff whitespace checks passed.
+This placement-only follow-up was not rerun in a browser.
+
+## Guided daily workflows — batch 3 (2026-11-08)
+
+Implementation started with a clean working tree after reviewing the current
+organization forms, owner-link operations, license importer/exporter, operation
+receipts and Billing overview. Scope: guided onboarding, workspace readiness,
+bounded file handoffs and useful operation history/details. Existing permission,
+signature, signing-authority, idempotency and tax/compliance checks remain the
+authority. Progress and verification will be recorded here after each slice.
+
+Slice 1: added permission-scoped, read-only workspace setup checks, an on-demand
+Billing checklist and owner-only offline registration export. Added two-step
+Admin organization review, descriptor import and guided hosted-owner status.
+Shared bounded JSON readers support signed-grant file selection without trusting
+MIME/type or claiming a signature is verified before server import. A single
+signing handoff is accepted by the existing external publisher CLI; register/key
+requirements and legacy claims/predecessor flags remain intact.
+
+Slice 2: added filtered/paginated operations and stable detail URLs, preserving the
+legacy operations array endpoint and hiding command payloads from new responses.
+Retry revalidates fresh authorization inside its transaction. Readable status
+separates historical receipts from current hosted state. Complete commercial
+balances now aggregate all active agreements rather than the recent 100-row page.
+License request cancellation preserves inputs; retries reuse the same immutable
+claims/key after a lost response instead of generating a conflicting payload.
+Final verification after resuming: all 311 unit tests, all 97 enabled integration
+tests and all 20 Chrome browser tests passed (one existing opt-in installer test
+skipped). Workspace and test type checks, all application builds, lint,
+repository formatting and diff whitespace checks passed. Two test files needed
+formatting and are corrected. An earlier focused browser run reached the correct
+Business settings form but asserted its wrong heading; the assertion now checks
+the real legal-business-name field and passed in the complete run.
+
+New regression evidence covers permission-filtered setup status and descriptor
+export, strict/bounded JSON inputs, external CLI handoff signing with a disposable
+register, onboarding review/import, exact balances beyond the recent agreement
+page, operation pagination and secret-payload exclusion. Browser coverage includes
+mobile checklist layout, corrective navigation, malformed/signed file import,
+cancelled and lost-response request retries, stable operation URLs, reload and
+Back/Forward. The generated Admin license-page screenshot was also inspected.
+Tests used a disposable PostgreSQL container, ephemeral keys and isolated
+databases, not the configured customer/platform databases.
+
+User instructions are in [daily workflows](daily-workflows.md). No dependency,
+root development-command, database migration, live configuration, signing-key or
+production-data changes were required. Existing customer authentication, MFA,
+commercial writes, grant verification and issuer/register regressions passed.
+Only operation history gained pagination: the broader inventory proposal for
+full commercial/audit history remains unimplemented, and those tables retain
+their recent-record limits. Production deployment, prepared signing custody,
+backup/recovery interfaces, Windows lifecycle interfaces and real Windows
+installer/reboot/LAN acceptance are not completed by this UI batch.
+
+## Guided initial setup — batch 2 (2026-11-08)
+
+Optimization review: bounded interrupted offline-owner reconciliation to two rows;
+only zero/one/multiple matches affect the decision. Added a conflicting-account
+regression that checks the original owner/password stay unchanged before a safe
+retry. This limits result transfer and memory use for a populated users/membership
+join. All 17 focused unit tests and all eight setup integration tests passed;
+test/tool type checks, lint and formatting passed. Other changes remain scoped
+to setup, its checks, tests and operating instructions.
+
+Added the Windows `setup:prepare` package shortcut to the existing preparation
+script, with no execution-policy bypass. Direct PowerShell remains the entry
+point when incompatible Node/pnpm versions prevent package scripts from running.
+This shortcut does not change setup behavior or require another installation run.
+
+Batch 2 implemented for new local development profiles. `Setup-Project.ps1`
+selects existing pinned tools, installs frozen dependencies and builds shared
+packages before `setup:guided`. The assistant asks for individual fields and
+hidden passwords, displays new resource names before confirmation, then reuses
+the reviewed migrations, runtime/operator grants and initial-owner services.
+There is no hand-written SQL or owner-password input JSON in this supported path.
+
+Private profiles preserve generated credentials, encryption/installation identity
+and recovery proof before database/bootstrap commits. Existing root environments
+and databases are untouched. Cluster/role/database identities and resource tags
+prevent adopting collisions or recreating known missing/replaced databases.
+Ambiguous database creation stops for inspection. Interrupted owner creation is
+reconciled through its prepared recovery proof without another account, changed
+password or duplicate organization. PostgreSQL session locks serialize setup.
+
+`setup:launch` selects runtime configuration without database-admin credentials,
+provisioning or migrations. Its child environment excludes operator and inherited
+PostgreSQL credentials; the setup administrator connection closes before launch.
+`setup:check --profile <folder>` checks selected runtime files and handles offline
+profiles without requiring an Admin environment. Existing development commands
+and file-based operator procedures remain available. The operator CLI additionally
+supports bounded stdin input and an explicitly selected runtime environment file.
+
+Initial SaaS processing needs separate confirmation and an empty, verified new
+installation. Existing history is refused even when its processing flag is
+already enabled. A recorded approval never removes later host-managed disables;
+restored installations still require full reconciliation. MFA, entitlement,
+publisher signing, RBAC and tax/compliance rules are unchanged.
+
+Verification: all 307 unit tests passed; all 94 enabled integration tests passed
+with one existing opt-in fresh-cluster installer test skipped; all 18 Chrome
+Billing/Admin browser tests passed against fresh builds. The final eight setup
+integration tests passed again after tightening worker approval. The final 17
+focused unit tests, workspace/test type checks, all application builds, lint and
+format checks passed. PowerShell launcher syntax was parsed successfully.
+
+The real Windows terminal check verified password hiding and confirmation
+cancellation without creating a profile; Ctrl+C cancellation in the final wizard
+exited cleanly. Prompt history is disabled. Fresh provisioning for both editions
+was exercised through the workflow integration tests, not a manual full interactive
+installation. ACL tests used new private user-profile folders because TEMP has
+unsafe ancestor permissions; the production security checks were not weakened.
+
+No real root environment, existing database, Windows service, firewall, trust,
+signing material or migration history was changed. Physical power-loss durability
+and real installer/reboot/LAN/production hosting acceptance remain unverified.
+Full run instructions, failure guidance and scope are in
+[guided setup](guided-setup.md). Batches 3–6 remain pending.
+
+## System Setup & Operations implementation (2026-11-07)
+
+Editor follow-up: the script previously opened in an inferred TypeScript project
+without Node types. Added a root `tsconfig.json` reusing the existing no-emit
+test/tool configuration so the editor can discover it. The extra change to the
+test configuration's script glob was redundant (the setup test already imports
+the checker) and has been removed. App builds and checker behavior are unchanged.
+Verified after removing the redundant glob: a fresh language server selected the
+root configuration and reported zero script diagnostics; the no-emit compiler and
+format checks passed. Reload the editor if its Problems panel retains old errors.
+
+Batch 1 implemented: added an MFA-protected, read-only diagnostics endpoint and
+Admin Operations card with stable codes and corrective guidance. Checks cover
+worker enablement, operator connectivity, required routines, restricted-role
+permissions/ownership and expected database-name comparison. Public trust/origin
+configuration is distinguished from verified deployment health. Existing worker,
+license, transaction, recovery and authentication behavior is preserved.
+
+Added `pnpm setup:check`, which reuses the existing configuration validators and
+inspects tool versions without changing files, running SQL or exposing values.
+Added a current setup runbook and linked it from the Admin instructions. No real
+environment files, migration history, secrets or production resources changed.
+The compatibility configuration endpoint remains unchanged; its historical
+`saasConnected` flag is explicitly documented as configured-only.
+
+Verification: all 300 unit tests passed (including 10 new diagnostic/setup tests),
+all 12 platform integration tests passed, and all three Admin Chrome browser tests
+passed against fresh builds. Real PostgreSQL checks cover a restricted role,
+missing EXECUTE permission, superuser rejection and expected-target comparison.
+Browser assertions cover refresh and a failed diagnostics request without losing
+the existing Operations list. Workspace/test type checks, all application builds,
+lint and repository formatting passed. `pnpm setup:check` also passed locally,
+reporting only syntax/tool status rather than database/deployment readiness.
+
+Tests used a new disposable PostgreSQL container, with no customer volumes or
+real credentials mounted. No native installation, Windows service, firewall,
+certificate trust, reboot/LAN or production hosting acceptance was performed.
+Batch 2 and subsequent roadmap batches remain pending. The expected database-name
+check is optional and advisory; it does not verify server identity, API edition or
+origin, and diagnostics do not alter existing operation authorization/execution.
+
+## Platform Admin App implementation (2026-11-05)
+
+- Batch 1 complete: separate owner-only admin UI/API and platform database/migrations, private bootstrap/recovery, mandatory MFA, rotated opaque sessions, step-up confirmation and isolated customer cookies. Shared crypto/verifier extraction preserves customer wrappers; no signing code or private keys are loaded by the portal.
+- Batch 2 complete: searchable/paginated online/offline directory, stable detail routes, verified SaaS links, durable provisioning, hashed 24-hour setup tokens and existing-user ownership acceptance without password replacement. Pending setup and last verified hosted observations remain distinct.
+- Batch 3 complete: exact-date/INR agreements, partial receipts, balances and linked refunds/reversals; immutable receipt history and versioned void/replacement. Concurrent receipt checks reject overpayment. Payments do not activate entitlements.
+- Batch 4 complete: immutable signing requests and CLI-compatible exports, trusted signature/binding/history/request validation, verified download and separate offline delivery/operator reports. Publisher register and encrypted offline signing custody remain external authorities.
+- Batch 5 complete: restricted SaaS operator routines, durable command receipts, leased ordered retries, ambiguous-commit reconciliation and a separately enforced write pause. Owner access never grants platform authority. Runtime-role provisioning rejects ownership/inheritance, customer-data privileges and protected-ledger mutation grants.
+- Batch 6 verified: 283 unit tests passed; complete integration run passed 78 tests with the opt-in installation-container case skipped, then that case passed separately. The added role-provisioning check passed in the final 12-test platform/backup rerun (80 distinct integration checks verified overall). All 17 customer/admin browser tests passed in Chrome on Windows. Production builds, full workspace/test TypeScript, repository lint, formatting and whitespace checks passed. Desktop/mobile portal screenshots inspected.
+- Distribution evidence: assembled the actual compiled customer runtime and inspected 145 packages / 5,918 files. Shared security was included; admin applications, issuer directories and private-looking key/environment files were absent. This was an unsigned local application assembly, not an approved Windows installer or native deployment.
+- Failures resolved: explicit Node types in the new package; active-owner accepted-at invariant during provisioning; exact accessible select labels; missing pnpm context in the direct regression runner; and historical recovery fixtures that removed only one migration instead of building genuine Phase 5. Fixture connections are explicitly closed before cutover. Nine focused recovery/update tests and the final full integration suite passed; current startup remains strict while independently bound retained-schema checks support the prior reviewed schemas.
+- Setup and restore runbook: [Platform Admin](platform-admin.md), with separate runtime/operator environments, deliberate worker enablement after reconciliation and a real encrypted PostgreSQL dump/restore drill. No real workspace records, production database, signing key, license or Windows service/trust settings were created or changed. Hosting, production TLS/key custody and postponed native Windows acceptance remain external release gates.
+
 ## Record detail routes (2026-11-05)
 
 - Batch 1: Preserve existing hash navigation and add invoice, customer and catalog detail URLs. Direct record loading uses organization-scoped endpoints, independent of directory pagination. Customer/catalog editors become pages; invoice pickers remain dialogs.
@@ -2342,3 +2819,253 @@ covered by the full suite. No browser UI changed, so browser workflows were not
 repeated. Native Windows PostgreSQL/service/installer/reboot/LAN and remote CI
 remain unverified. Existing development data/configuration and Git staging were
 preserved; no live recovery candidate was retained outside test fixtures.
+
+# MFA convenience update — 2026-11-06 (completed)
+
+Resumed the interrupted change without altering the staged Platform Admin work.
+Added the billing trusted-device schema/runtime access policy, opaque hashed
+device credentials bound to password/MFA state, 30-day fixed expiry and token
+rotation. Login still requires a password; enrollment is never bypassed.
+SaaS mandatory MFA is now based on ownership or organization/member/role
+administration, rather than everyday billing permissions. Offline MFA remains
+optional and Platform Admin still requires MFA at each new sign-in.
+
+Wired the explicit remember checkbox and Account security device list/revocation.
+Password changes require a fresh MFA/recovery code when MFA is enabled. Password
+changes, MFA changes and sign-out-all invalidate remembered devices. Database
+migration generation and verification are underway; this checkpoint is not a
+claim that the unfinished change has passed tests or been deployed locally.
+
+Verification checkpoint: generated additive migration 0008_trusted_devices and
+snapshot/journal, and added current readiness/runtime-role probes plus reviewed
+prior-release recovery compatibility. Prepared recovery clears device trust so
+old backups cannot resurrect remembered access. The five new MFA integration
+cases passed. Seven real Chrome billing browser tests passed, including the
+remember/login/reload/forget flow and existing desktop/mobile billing workflows.
+API/web production builds and test TypeScript passed. The full unit run passed
+282/283; its certificate recovery failure passed on an isolated six-test rerun.
+The initial full integration run exposed one obsolete mandatory-MFA assertion
+and a new recovery test assertion placed before quarantine was lifted; both test
+issues are corrected and final reruns are pending. Docker was started without
+resetting volumes. All database tests use disposable databases; no live migration
+has been applied at this checkpoint.
+
+Final verification: all 84 enabled integration tests passed (one existing opt-in
+installer test skipped), including the five new security cases, the platform
+auth/operations suite, and real backup/restore, recovery, upgrade and restricted
+runtime grants. All 17 Chrome browser tests passed, covering both applications,
+remembered-device use/revocation, refresh, existing billing and responsive UI.
+The synthetic workspace fixture now mocks the new device-list endpoint; its
+initial unmocked-read failure was fixed without weakening product behavior.
+Workspace/test TypeScript, API/web production builds, repository lint/format and
+whitespace checks passed. The earlier unit certificate failure passed all six
+tests on its focused rerun; no certificate product code was changed.
+
+Applied the additive migration to the confirmed loopback gst_dev database.
+Runtime readiness passes; existing counts remain one organization, one user and
+zero invoices. No existing billing/account data, environment secrets or staged
+changes were replaced. Restart pnpm dev to use the feature; select the explicit
+checkbox during the next billing MFA verification. Platform Admin still requires
+MFA at each new login and fresh proof for sensitive commands. Native Windows
+installer/service/reboot/LAN acceptance and production hosting remain outside
+this change and are not newly verified.
+
+# Error recovery UX — 2026-11-07 (completed)
+
+Reviewed both transports, admin identity/operations/forms and billing workspace,
+validation, account settings and editor error paths. Added code-based plain
+language guidance with destinations for common security, licensing, payment,
+tax, setup, stale-record and connectivity failures. Network failures do not
+replay mutations; users are directed to verify operation/record state first.
+
+Implemented an admin in-place identity dialog with cancel, keyboard/focus
+handling and preserved source form. Only an explicit REAUTH_REQUIRED rejection
+can be retried once after fresh server verification, preserving the same payload
+and idempotency key. Invalid password/code responses do not sign out a valid
+session. Added billing recovery actions, isolated unsaved-state handling for
+business setup over an invoice, safe links to related records in a new tab and
+field-named validation. Existing backend permissions/compliance gates remain.
+Frontend builds/type checking have started; tests and final verification are
+pending. No schema or live organization/security configuration changes.
+
+Recovery UX checkpoint: frontend builds and test TypeScript passed. Four new
+transport safety tests passed (one verified retry with unchanged submission,
+no retry for unknown network failure, cancellation, and wrong-proof versus actual
+expiry). All eleven Platform Admin integration tests passed, retaining MFA,
+CSRF, authorization, redaction and durable-operation behavior. The first full
+browser run passed the new in-place admin confirmation/one-commit case and other
+admin/navigation checks; the new invoice recovery scenario needed to explicitly
+reconfirm GST registration after saving setup. The test now performs that same
+required user review; no registration/compliance check was relaxed. Final browser
+rerun and repository checks are pending.
+
+Shutdown-resume checkpoint: verified the saved change set and rebuilt every
+workspace package and application successfully. Test TypeScript, all four retry
+safety tests, repository lint/format and whitespace checks passed again. The
+final browser run has passed all seven real billing scenarios, including setup
+recovery without losing invoice inputs, invalid-proof handling, provider expiry
+guidance and MFA. Remaining admin/workspace browser scenarios are running. No
+source rollback, environment-secret rewrite or live data reset was needed.
+
+Final verification after shutdown: all 18 Chrome browser tests passed, including
+both admin and billing, mobile layouts, one-commit sensitive actions, cancellation,
+wrong-password preservation, invoice setup recovery/save, field retention,
+classification links, expiry explanations, existing MFA and record navigation.
+All four new transport safety tests passed again; all eleven admin integration
+tests had passed before interruption with unchanged authorization semantics.
+Full workspace production rebuild, test TypeScript, repository lint/format and
+whitespace checks passed. Added the operator/user recovery guide in
+[error-recovery.md](error-recovery.md). Generic banners are not duplicated on
+ordinary editor pages; active dialogs keep their own reachable errors. Specific
+server expiry and customer-state details are retained alongside recovery advice.
+
+No migration, license change, security bypass, environment-secret modification,
+live database reset or Git staging/commit was performed for this UX update.
+Restart billing/admin development processes to see the changes. Native Windows
+installer/services/reboot/LAN acceptance and production deployment remain outside
+this work and are not claimed as verified.
+
+# Popup feedback — 2026-11-07 (completed)
+
+Replaced page-top action feedback in both frontends with dismissible viewport
+notifications. Both apps use the shared @gst/ui presentation component; customer
+and admin runtime/security boundaries remain separate. Messages
+stack in a fixed, bounded region and the host follows the active native dialog
+so errors and recovery buttons stay visible/reachable above modal backdrops.
+No automatic focus change or short error timeout; users explicitly dismiss
+feedback. New messages are brought into the notification stack's visible area
+without scrolling the page. Success, error and warning have separate visual
+and live-region semantics. Existing field-native validation and contextual
+issuance restrictions remain available by the affected controls.
+
+Converted workspace/admin errors and successes, local form errors, account and
+appearance feedback, onboarding errors, read-only warnings and business saves.
+Removed duplicate member/role dialog copies of the workspace error. Added
+explicit invoice save/preview success messages. Frontend builds passed; browser
+coverage now checks error visibility after submitting long forms in both apps,
+preserved values, dismissal and normal success/retry. Final verification pending.
+
+Popup verification checkpoint: builds/type checks passed. The initial browser
+run exposed an obsolete exact-alert-text assertion (notifications now include a
+heading/dismiss button), followed by a real stale-success overlay that blocked a
+new role dialog's Save button. The text assertion now checks the message content,
+and notification lifecycle clears prior non-error confirmations on navigation
+or entry into a different dialog. The latest browser run has passed settings and
+role/member workflows; remaining long-form and regression checks are running.
+Added repeated local-validation dismissal/retry coverage and kept source values
+intact. No permissions, API mutations or security checks were changed.
+
+Final verification: all 18 Chrome browser tests passed with real disposable
+databases and synthetic layout fixtures. New assertions verify viewport bounds
+and fixed positioning after errors at the bottom of business setup and payment
+forms, repeated invalid amount submissions after dismissal, retained field
+values, success feedback, and notifications inside Settings. Existing dialogs,
+MFA, onboarding, licenses/payments, invoice editing/printing, desktop/mobile
+layout, navigation and unsaved-change checks passed. Frontend production builds,
+test TypeScript, repository lint/format and whitespace checks passed. Visually
+inspected the dark mobile Settings success popup as well. No live data reset,
+schema migration, dependency installation, environment-secret change or Git
+staging/commit was performed. Refresh the running frontends to see the changes.
+
+# Focused cleanup review — 2026-11-07 (completed)
+
+Reviewed the staged recovery/notification changes without altering the user's
+index. Consolidated byte-identical notification TSX/CSS into the private @gst/ui
+workspace, consumed by both frontend builds. Removed the two duplicate copies,
+obsolete member/role error props, unreachable recovery/security guidance and
+legacy notification styling. The DOM observer now checks only dialog-related
+mutations before relocating the notification host, rather than querying dialogs
+for every ordinary form/text change. Existing popup, dialog and error recovery
+behavior is retained.
+
+Both request clients now reject malformed/null JSON replies rather than claiming
+a mutation succeeded; unknown outcomes are never retried automatically. Added
+focused tests for that behavior. Internal workspace linking used the existing
+offline store with lifecycle scripts disabled. The lockfile diff contains only
+the internal UI links/importer; no external package versions changed. Build,
+browser, request-safety and static verification are underway. No data reset,
+schema change, license change or secret rewrite.
+
+Final cleanup verification: full workspace/application production builds and all
+workspace/test TypeScript checks passed, including @gst/ui's standalone CSS/type
+declarations. Six request-safety tests passed, including malformed success replies
+on both transports; all 18 real/synthetic Chrome browser regressions passed with
+the single shared notification implementation. Repository lint, formatting and
+whitespace checks passed. The broad screen changes were retained because each
+implements the requested feedback/recovery behavior; no unrelated business or
+security redesign was introduced. The existing staged snapshot was preserved;
+the consolidation/removal/new workspace files remain working-tree edits to stage
+together before committing.
+
+# Project-wide audit — 2026-11-07 (completed locally)
+
+Started from a clean worktree. Inventoried tracked source/configuration across all
+apps/packages, publisher tools, Windows scripts, tests and CI. Audit progress,
+verified findings and remaining release boundaries are recorded in
+[project-audit.md](project-audit.md). Strict unused-code diagnostics and dependency
+ownership review precede removal; no live database/security configuration changes.
+
+Batch 1: traced every workspace's dependency imports and public/CLI entry points;
+removed the API's redundant Argon2 declaration, moved test-only OTPAuth to dev,
+enabled strict unused compiler checks after a clean baseline, and simplified the
+password capacity guard. Shared builds and four focused crypto tests passed.
+The production registry audit reported zero known advisories across 153
+production dependencies. RxJS remains as a NestJS runtime peer.
+
+Batch 2: consolidated transaction-local platform session validation and applied
+it to password changes, other-session revocation and existing platform mutations.
+This closes a revoked/stale-session race after initial request authorization.
+All 12 platform integration tests passed, including the new regression. Customer
+identity already revalidates sessions and password state inside its mutations.
+
+Batch 3: found and fixed an uncaught client validation error in draft discard
+when the reason is only whitespace. Uses the existing field-error popup and
+preserves entered data and cancellation checks. Browser coverage now verifies
+repeat invalid submission without a mutation request before a valid discard.
+Full regression checks are underway; no historical financial/signature formats
+or immutable SQL migrations were rewritten.
+
+Batch 4: completed the subsystem source/contract review and the four safe Windows
+CI checks (27 PowerShell files parsed; task-definition/native-parser and mocked
+deployment/update checks passed without machine mutations). Finalization had up
+to 200 normalized-row inserts for 100 invoice lines under one organization lock;
+it now uses one line insert and one tax-component insert, retaining the same
+transaction, snapshot, numbering and database guards. Added a full-size 100-line
+financial association/idempotent retry regression. All 290 unit tests passed in
+the complete rerun. The first run had a CLI subprocess timeout during concurrent
+build work; no production/test timeout was weakened. Full integration is running.
+
+Batch 5: traced unused CSS candidates against all tracked TS/TSX/HTML/scripts and
+the current sidebar/home markup. Removed approximately 600 lines belonging to
+the replaced dashboard/sidebar/toolbar, including their obsolete responsive
+rules. Kept live selectors in shared comma groups and dynamic theme swatches;
+no layout redesign or new dependency. Full browser regression will use fresh
+production builds of both frontends.
+
+Batch 5 verification: the full integration run passed 86 tests across 14 files,
+including both platform/customer backup/restore, permission/license/concurrency
+and full-size invoice regressions. One separate installer-database test is opt-in
+and is now running in its own fresh labeled Docker container. A CSS AST comparison
+against HEAD confirmed all 544 retained selectors keep their declarations and
+cascade order; only 126 unreachable selectors were removed. Browser verification
+and final compiler/build/format checks remain.
+
+Final verification after resuming: all existing audit changes were present and
+the final command completed successfully. All 290 unit tests passed; all 87
+integration tests passed (86 in the main run plus the opt-in fresh Docker-cluster
+test). All 18 Chrome browser tests passed against fresh builds, including repeated
+whitespace-only discard validation, valid cancellation, desktop/mobile layouts,
+themes, both security domains, financial workflows and printing. Full repository
+format/lint, workspace/test TypeScript and all application builds passed. The
+isolated customer runtime contained 145 packages/6,549 entries and successfully
+used its own Argon2/OTPAuth with external module fallback prohibited. Web CSS
+decreased from 60.67 to 50.92 kB without changing retained rule declarations/order.
+
+No source changes were skipped or overwritten on resume; the user's staged
+snapshot was preserved. Final audit/verification notes were updated in the
+working tree. No live database reset, migration rewrite, external dependency
+version upgrade, native service/firewall/trust mutation, Git staging or commit
+was performed by this audit. Production hosting/signing/custody and real isolated
+Windows installer/reboot/LAN acceptance remain the existing external release
+requirements, not claims established by these checks. Detailed scope, findings
+and limits are in [project-audit.md](project-audit.md).

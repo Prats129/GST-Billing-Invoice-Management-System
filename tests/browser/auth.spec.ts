@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { createIsolatedTestDatabase } from '../../packages/database/src/testing.js';
 import { IdentityService } from '../../apps/api/src/security/identity.service.js';
 import { OrganizationsService } from '../../apps/api/src/security/organizations.service.js';
@@ -237,9 +237,15 @@ test('account appearance persists across logins, follows system mode and preserv
   await settings
     .getByRole('button', { name: 'Save appearance', exact: true })
     .click();
-  await expect(settings.getByRole('alert')).toHaveText(
-    'Appearance temporarily unavailable.',
-  );
+  await expect(
+    settings.getByRole('alert').locator('.gst-notification-content'),
+  ).toHaveText('Appearance temporarily unavailable.');
+  await expect(settings.getByRole('alert')).toBeVisible();
+  const appearanceErrorBounds = await settings.getByRole('alert').boundingBox();
+  expect(appearanceErrorBounds!.y).toBeGreaterThanOrEqual(0);
+  expect(
+    appearanceErrorBounds!.y + appearanceErrorBounds!.height,
+  ).toBeLessThanOrEqual((await page.evaluate(() => innerHeight)) + 1);
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'blue');
   await page.unroute('**/api/v1/auth/appearance');
   await settings
@@ -542,12 +548,49 @@ test('business setup, customer archive/restore and catalog classification review
   await page
     .getByLabel('E-invoice applicability', { exact: true })
     .selectOption('not_required');
+  await page.route(
+    '**/api/v1/organizations/*/business-profile',
+    (route) =>
+      route.fulfill({
+        status: 403,
+        json: { error: { code: 'FORBIDDEN', message: 'Access denied' } },
+      }),
+    { times: 1 },
+  );
+  await page
+    .getByRole('button', { name: 'Save business details', exact: true })
+    .click();
+  const errorPopup = page
+    .locator('.gst-notification[data-kind="error"]')
+    .filter({ hasText: 'Your account does not have permission' });
+  await expect(errorPopup).toBeVisible();
+  const errorBounds = await errorPopup.boundingBox();
+  expect(errorBounds!.y).toBeGreaterThanOrEqual(0);
+  expect(errorBounds!.y + errorBounds!.height).toBeLessThanOrEqual(
+    (await page.evaluate(() => innerHeight)) + 1,
+  );
+  expect(
+    await errorPopup
+      .locator('..')
+      .evaluate((node) => getComputedStyle(node).position),
+  ).toBe('fixed');
+  await errorPopup
+    .getByRole('button', { name: 'Dismiss notification', exact: true })
+    .click();
+  await expect(
+    page.getByLabel('Legal business name', { exact: true }),
+  ).toHaveValue('Browser trading business');
   await page
     .getByRole('button', { name: 'Save business details', exact: true })
     .click();
   await expect(
     page.getByText('Business details saved.', { exact: true }),
   ).toBeVisible();
+  await page
+    .locator('.gst-notification[data-kind="success"]')
+    .filter({ hasText: 'Business details saved.' })
+    .getByRole('button', { name: 'Dismiss notification', exact: true })
+    .click();
   await page.reload();
   await expect(
     page.getByLabel('Legal business name', { exact: true }),
@@ -841,6 +884,86 @@ test('invoice builder saves drafts, calculates discounts and GST, and prints a m
   await page
     .getByLabel('Notes', { exact: true })
     .fill('Browser draft <script> is plain text');
+  // Recovery opens over the editor, saves separately, and never replaces its inputs.
+  await page.route(
+    '**/api/v1/organizations/*/invoices/preview',
+    (route) =>
+      route.fulfill({
+        status: 409,
+        json: {
+          error: { code: 'BILLING_SETUP_REQUIRED', message: 'Setup required' },
+        },
+      }),
+    { times: 1 },
+  );
+  await page
+    .getByRole('button', { name: 'Calculate & preview', exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: 'Open business setup', exact: true })
+    .first()
+    .click();
+  const setup = page.getByRole('dialog', {
+    name: 'Business setup',
+    exact: true,
+  });
+  await setup.getByLabel('Trade name', { exact: true }).fill('Recovery trade');
+  page.once('dialog', (prompt) => void prompt.dismiss());
+  await page.keyboard.press('Escape');
+  await expect(setup).toBeVisible();
+  await setup.locator('input[name="registrationConfirmed"]').check();
+  await setup
+    .getByRole('button', { name: 'Save business details', exact: true })
+    .click();
+  await expect(
+    setup.getByText('Business details saved.', { exact: true }),
+  ).toBeVisible();
+  await setup
+    .getByRole('button', { name: 'Close dialog', exact: true })
+    .click();
+  await expect(page.getByLabel('Notes', { exact: true })).toHaveValue(
+    'Browser draft <script> is plain text',
+  );
+  await expect(page.getByLabel('Quantity 1', { exact: true })).toHaveValue(
+    '2.5',
+  );
+  await page.route(
+    '**/api/v1/organizations/*/invoices/preview',
+    (route) =>
+      route.fulfill({
+        status: 401,
+        json: {
+          error: { code: 'INVALID_CREDENTIALS', message: 'Invalid code' },
+        },
+      }),
+    { times: 1 },
+  );
+  await page
+    .getByRole('button', { name: 'Calculate & preview', exact: true })
+    .click();
+  await expect(page.getByLabel('Notes', { exact: true })).toHaveValue(
+    'Browser draft <script> is plain text',
+  );
+  await expect(
+    page.getByRole('button', { name: /^Account menu for/ }),
+  ).toBeVisible();
+  await page.route(
+    '**/api/v1/organizations/*/invoices/preview',
+    (route) =>
+      route.fulfill({
+        status: 400,
+        json: { error: { code: 'TAX_NOT_REVIEWED', message: 'Needs review' } },
+      }),
+    { times: 1 },
+  );
+  await page
+    .getByRole('button', { name: 'Calculate & preview', exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole('link', { name: 'Open catalog in a new tab', exact: true })
+      .first(),
+  ).toHaveAttribute('target', '_blank');
   await page
     .getByRole('button', { name: 'Calculate & preview', exact: true })
     .click();
@@ -935,7 +1058,21 @@ test('invoice builder saves drafts, calculates discounts and GST, and prints a m
     'Browser draft <script> is plain text',
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page
+  const review = page.getByRole('button', {
+    name: 'Review invoice',
+    exact: true,
+  });
+  await review.click();
+  const mobileSummary = page.getByRole('dialog', {
+    name: 'Summary',
+    exact: true,
+  });
+  await expect(mobileSummary).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mobileSummary).toHaveCount(0);
+  await expect(review).toBeFocused();
+  await review.click();
+  await mobileSummary
     .getByRole('button', { name: 'Calculate & preview', exact: true })
     .click();
   await expect(page.locator('.invoice-grand-total')).toContainText('₹259.60');
@@ -957,7 +1094,7 @@ test('invoice builder saves drafts, calculates discounts and GST, and prints a m
   });
   await cancellation
     .getByLabel('Cancellation reason', { exact: true })
-    .fill('Duplicate draft created by mistake');
+    .fill('     ');
   await cancellation
     .getByRole('checkbox', { name: 'No supply occurred under this document.' })
     .check();
@@ -966,12 +1103,42 @@ test('invoice builder saves drafts, calculates discounts and GST, and prints a m
       name: 'This document has not been reported or registered with an IRP.',
     })
     .check();
+  const discardRequests: string[] = [];
+  const trackDiscard = (request: Request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/cancel'))
+      discardRequests.push(request.url());
+  };
+  page.on('request', trackDiscard);
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await cancellation
+        .getByRole('button', { name: 'Discard draft', exact: true })
+        .click();
+      const validation = cancellation.locator(
+        '.gst-notification[data-kind="error"]',
+      );
+      await expect(validation).toContainText('Reason:');
+      await validation
+        .getByRole('button', { name: 'Dismiss notification', exact: true })
+        .click();
+    }
+    expect(discardRequests).toHaveLength(0);
+    await expect(cancellation.getByLabel('Cancellation reason')).toHaveValue(
+      '     ',
+    );
+  } finally {
+    page.off('request', trackDiscard);
+  }
+  await cancellation
+    .getByLabel('Cancellation reason', { exact: true })
+    .fill('Duplicate draft created by mistake');
   await cancellation
     .getByRole('button', { name: 'Discard draft', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
   await page.reload();
+  await review.click();
   await expect(
     page.getByText(/Cancelled: Duplicate draft created by mistake/),
   ).toBeVisible();
@@ -1228,11 +1395,18 @@ test('expired entitlement notice preserves the workspace and authorized reads af
     .click();
   await expect(
     page
-      .getByText('Your trial has expired. Existing records remain available.', {
-        exact: true,
+      .getByRole('alert')
+      .filter({
+        hasText: 'Your trial has expired. Existing records remain available.',
       })
       .first(),
   ).toBeVisible();
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'Your trial has expired.' })
+      .first(),
+  ).toContainText('Contact your provider');
   await expect(page.getByLabel('Organization', { exact: true })).toHaveValue(
     organizationId,
   );
@@ -1294,6 +1468,46 @@ test('authenticator enrollment, recovery-code display and MFA challenge work in 
   await page
     .getByLabel('Authenticator or recovery code', { exact: true })
     .fill(recoveryCode);
+  await page
+    .getByLabel('Remember this device for 30 days', { exact: true })
+    .check();
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await expect(page.getByLabel('Organization', { exact: true })).toBeVisible();
+  const remembered = (await page.context().cookies()).find(
+    (cookie) => cookie.name === 'gst_dev_trusted_device',
+  );
+  expect(remembered?.httpOnly).toBe(true);
+  expect(remembered?.sameSite).toBe('Strict');
+  await page.getByRole('button', { name: /^Account menu for/ }).click();
+  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await signIn(page, ownerEmail, ownerPassword);
+  await expect(page.getByLabel('Organization', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Organization', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Account menu for/ }).click();
+  await page
+    .getByRole('menuitem', { name: 'Account settings', exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: 'Review active sessions', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Remembered devices', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Forget device', exact: true })
+    .click();
+  await expect(
+    page.getByText('No remembered devices.', { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('dialog', { name: 'Settings', exact: true })
+    .getByRole('button', { name: 'Close dialog', exact: true })
+    .click();
+  await page.getByRole('button', { name: /^Account menu for/ }).click();
+  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await signIn(page, ownerEmail, ownerPassword);
+  await expect(
+    page.getByRole('heading', { name: 'Two-step verification', exact: true }),
+  ).toBeVisible();
 });

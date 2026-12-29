@@ -14,6 +14,7 @@ import {
 } from '../../apps/api/src/operations/release-package.js';
 import {
   offlineArtifactReviewSchema,
+  isSupportedPostgresOrigin,
   verifyOfflineRelease,
 } from '../../apps/api/src/operations/offline-installer.js';
 import { loadEntitlementTrust } from '../../apps/api/src/licensing/entitlement.js';
@@ -75,6 +76,9 @@ const operatorHelpers = [
   'OfflineRepair.ps1',
   'UpdateService.ps1',
   'Invoke-UpdateService.ps1',
+  'Capture-BackupCredential.ps1',
+  'Invoke-LifecycleBackup.ps1',
+  'Trust-LanCa.ps1',
 ] as const;
 function child(root: string, path: string) {
   const target = resolve(root, ...path.split('/'));
@@ -124,9 +128,7 @@ function approvedVersions(review: z.infer<typeof offlineArtifactReviewSchema>) {
     (minor === 22 && patch! < 1) ||
     !/^18\.(?:[6-9]|[1-9]\d+)$/.test(review.postgres.version) ||
     !review.node.origin.startsWith('https://nodejs.org/dist/') ||
-    !review.postgres.origin.startsWith(
-      'https://get.enterprisedb.com/postgresql/',
-    )
+    !isSupportedPostgresOrigin(review.postgres)
   )
     throw new Error('Unsupported reviewed vendor version/source.');
 }
@@ -292,6 +294,7 @@ async function checkBundleContents(root: string) {
   for (const path of [
     'apps/api/dist/main.js',
     'apps/api/dist/operations/offline-install-cli.js',
+    'apps/api/dist/operations/windows-lifecycle-cli.js',
     'apps/api/dist/operations/offline-repair-ready-cli.js',
     'apps/api/dist/operations/offline-repair-tree-cli.js',
     'apps/web/dist/index.html',
