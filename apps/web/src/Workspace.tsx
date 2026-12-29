@@ -200,7 +200,9 @@ export function Workspace({
     setMemberOffset(0);
   }, []);
   useEffect(() => {
-    const changed = () => {
+    const changed = (event?: HashChangeEvent) => {
+      // A second navigation can update the URL before the first event runs.
+      if (event && event.newURL !== window.location.href) return;
       const next = currentView();
       const nextRoute = currentRoute();
       if (next === 'security' || next === 'system') {

@@ -637,6 +637,26 @@ test('restricted permissions filter settings tabs and legacy account hashes open
   await expect(
     page.getByRole('heading', { name: 'Customers', exact: true, level: 1 }),
   ).toBeVisible();
+
+  // Deliver a queued Customers event after the legacy URL is already current.
+  await page.evaluate(() => {
+    const customersUrl = window.location.href;
+    window.history.pushState(null, '', '#/system');
+    const systemUrl = window.location.href;
+    window.dispatchEvent(
+      new HashChangeEvent('hashchange', { newURL: customersUrl }),
+    );
+    window.dispatchEvent(
+      new HashChangeEvent('hashchange', {
+        oldURL: customersUrl,
+        newURL: systemUrl,
+      }),
+    );
+  });
+  await expect(
+    settings.getByRole('tab', { name: 'System status' }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/#\/customers$/);
 });
 
 test('recent-document errors can be retried and unavailable preference storage does not break navigation', async ({
