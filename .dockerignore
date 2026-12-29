@@ -5,6 +5,11 @@ node_modules
 .env.*
 .cache
 .local
+.tmp
+.pnpm-store
+**/coverage
+**/*.log
+**/*.tsbuildinfo
 scripts/issuer
 scripts/operations
 **/*.key
@@ -16,6 +21,9 @@ scripts/operations
 **/*.dump
 test-results
 playwright-report
+playwright/.cache
+playwright/.auth
+**/GSTBillingMaintenance.exe
 
 apps/admin
 apps/admin-api

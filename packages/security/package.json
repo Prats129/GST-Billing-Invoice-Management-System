@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@gst/contracts": "workspace:*",
-    "argon2": "0.45.1",
+    "argon2": "0.45.3",
     "otpauth": "9.5.2"
   }
 }

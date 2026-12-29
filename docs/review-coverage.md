@@ -1,5 +1,26 @@
 # Review coverage
 
+## Repository hygiene and dependency maintenance
+
+Updated setup entry points in the README and checked the local Git index and
+history for environment files, private-key files and backup archives by path.
+Only the two environment examples matched. Verified the ignore rules against
+local profiles, browser test state, caches and generated Windows launchers.
+
+Updated Argon2 to 0.45.3 and the `cross-spawn` override to 7.1.2. The latter
+fixes Windows batch shim path resolution, which the native install needs.
+Updated React types across both frontends and the shared UI package, plus
+Supertest and tsx. The frozen install, native Argon2 install and hash/verify
+check, production audit, formatting, lint, type checks, four application builds
+and 328 unit tests passed on Windows.
+
+The integration run against a disposable Windows PostgreSQL cluster reported
+92 passed, four failed and seven skipped. Billing security and Platform Admin
+integration tests passed. Guided setup timed out during the database replacement
+case. Two recovery-switch cases and one recovery runtime-access case also failed.
+Two teardown hooks timed out. These failures still need confirmation against
+the CI PostgreSQL environment. Docker was unavailable locally.
+
 ## Windows bundle vendor review follow-up — 2026-12-22
 
 Reviewed EDB's official PostgreSQL 18.7-4 Windows x64 checksum, tagged dependency

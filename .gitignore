@@ -6,8 +6,11 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.admin.example
 .cache/
 .local/
+.tmp/
+.pnpm-store/
 *.log
 *.tsbuildinfo
 *.key
@@ -19,5 +22,8 @@ coverage/
 *.dump
 test-results/
 playwright-report/
-
-!.env.admin.example
+playwright/.cache/
+playwright/.auth/
+GSTBillingMaintenance.exe
+Thumbs.db
+.DS_Store

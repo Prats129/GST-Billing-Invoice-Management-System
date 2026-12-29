@@ -28,7 +28,7 @@ in that terminal. Selecting tools in one terminal does not change other terminal
 The checker requires installed development dependencies; it is not a customer
 Windows installer or a replacement for installing Node/pnpm.
 
-Use [README](../README.md) for customer development and
+Use the [development setup guide](development-setup.md) for customer development and
 [Platform Admin](platform-admin.md#local-setup) for the existing protected Admin
 setup sequence. Preserve existing files, keys, identities and database history.
 Do not copy examples over existing configuration.
