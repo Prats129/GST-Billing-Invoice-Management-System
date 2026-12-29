@@ -14,6 +14,7 @@ import {
 } from '../../apps/api/src/operations/release-package.js';
 import {
   offlineArtifactReviewSchema,
+  isSupportedPostgresOrigin,
   verifyOfflineRelease,
 } from '../../apps/api/src/operations/offline-installer.js';
 import { loadEntitlementTrust } from '../../apps/api/src/licensing/entitlement.js';
@@ -127,9 +128,7 @@ function approvedVersions(review: z.infer<typeof offlineArtifactReviewSchema>) {
     (minor === 22 && patch! < 1) ||
     !/^18\.(?:[6-9]|[1-9]\d+)$/.test(review.postgres.version) ||
     !review.node.origin.startsWith('https://nodejs.org/dist/') ||
-    !review.postgres.origin.startsWith(
-      'https://get.enterprisedb.com/postgresql/',
-    )
+    !isSupportedPostgresOrigin(review.postgres)
   )
     throw new Error('Unsupported reviewed vendor version/source.');
 }

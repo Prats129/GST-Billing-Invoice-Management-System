@@ -30,7 +30,7 @@ function Assert-OfflinePath([string] $Path, [bool] $Private = $false, [bool] $Pa
     }
 }
 function Grant-OfflineAccess([string] $Path, [string] $Sid, [string] $Rights, [bool] $Inherit = $false) {
-    if ($Sid -notmatch '^S-1-5-(?:21|80)-[0-9-]+$' -or $Rights -notin @('ReadAndExecute','Read','Modify','Traverse')) { throw 'Invalid ACL grant.' }
+    if ($Sid -notmatch '^S-1-5-(?:21|80)-[0-9-]+$' -or $Rights -notin @('ReadAndExecute','Read','Modify','Traverse','Traverse,ReadPermissions')) { throw 'Invalid ACL grant.' }
     $acl = Get-Acl -LiteralPath $Path
     $inheritance = [Security.AccessControl.InheritanceFlags]::None
     if ($Inherit) { $inheritance = [Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit' }
@@ -86,10 +86,50 @@ function New-OfflineServiceXml([string] $Id, [string] $Executable, [string] $Arg
     return ,$xml
 }
 function Register-OfflineService([string] $Name, [string] $Wrapper) {
+    if ($Name -notin @('GSTBillingApi','GSTBillingPostgres')) { throw 'Unknown service registration.' }
     if (Get-Service -Name $Name -ErrorAction SilentlyContinue) { throw 'Service collision.' }
-    $password = New-Object Security.SecureString
-    $credential = New-Object Management.Automation.PSCredential(('NT SERVICE\' + $Name),$password)
-    $null = New-Service -Name $Name -BinaryPathName ('"' + $Wrapper + '"') -StartupType Manual -Credential $credential -ErrorAction Stop
+    if (-not ('GSTOfflineServiceRegistration' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class GSTOfflineServiceRegistration {
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr OpenSCManager(string machine, string database, uint access);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateService(IntPtr manager, string name, string displayName,
+        uint access, uint serviceType, uint startType, uint errorControl, string command,
+        string loadOrderGroup, IntPtr tag, string dependencies, string account, IntPtr password);
+
+    [DllImport("advapi32.dll")]
+    private static extern bool CloseServiceHandle(IntPtr handle);
+
+    public static int Register(string name, string command) {
+        const uint CreateServiceAccess = 0x0002;
+        const uint QueryStatus = 0x0004;
+        const uint OwnProcess = 0x0010;
+        const uint DemandStart = 3;
+        const uint NormalError = 1;
+        IntPtr manager = OpenSCManager(null, null, CreateServiceAccess);
+        if (manager == IntPtr.Zero) return Marshal.GetLastWin32Error();
+        try {
+            // Virtual service accounts require a null password pointer.
+            IntPtr service = CreateService(manager, name, name, QueryStatus, OwnProcess,
+                DemandStart, NormalError, command, null, IntPtr.Zero, null,
+                @"NT SERVICE\" + name, IntPtr.Zero);
+            if (service == IntPtr.Zero) return Marshal.GetLastWin32Error();
+            CloseServiceHandle(service);
+            return 0;
+        } finally {
+            CloseServiceHandle(manager);
+        }
+    }
+}
+'@
+    }
+    $code = [GSTOfflineServiceRegistration]::Register($Name, ('"' + $Wrapper + '"'))
+    if ($code -ne 0) { throw "Windows refused to register $Name (Win32 error $code)." }
 }
 function Wait-OfflineDatabase($Configuration, [string] $Bin) {
     for ($attempt=0; $attempt -lt 90; $attempt++) {
@@ -136,9 +176,14 @@ function Get-OfflineOwnedTask($Plan) {
     $live=ConvertFrom-DeploymentXml (Export-ScheduledTask -TaskName $name -TaskPath '\')
     $ns=New-Object Xml.XmlNamespaceManager($live.NameTable);$ns.AddNamespace('t',$live.DocumentElement.NamespaceURI)
     $enabled=$live.SelectSingleNode('/t:Task/t:Settings/t:Enabled',$ns)
-    if ($null -eq $enabled) {throw 'Task enabled state missing.'}
     $savedEnabled=$saved.SelectSingleNode('/t:Task/t:Settings/t:Enabled',$ns)
-    $enabled.InnerText=$savedEnabled.InnerText
+    # Task Scheduler may omit Enabled when it has the default value (true).
+    if ($null -ne $enabled) {
+        if ($null -eq $savedEnabled) { $null=$enabled.ParentNode.RemoveChild($enabled) }
+        else { $enabled.InnerText=$savedEnabled.InnerText }
+    } elseif ($null -ne $savedEnabled -and $savedEnabled.InnerText -ceq 'true') {
+        $null=$savedEnabled.ParentNode.RemoveChild($savedEnabled)
+    }
     $principal=[string]$task.Principal.UserId
     if ($principal -notmatch '^S-1-5-') {$principal=(New-Object Security.Principal.NTAccount($principal)).Translate([Security.Principal.SecurityIdentifier]).Value}
     if ($saved.OuterXml -cne $live.OuterXml -or $principal -cne $Plan.config.backupAccountSid) {throw 'Task ownership mismatch.'}
@@ -150,7 +195,7 @@ function Get-OfflineOwnedFirewall($Plan) {
     if ($null -eq $rule) {return $null}
     $ports=@($rule|Get-NetFirewallPortFilter);$apps=@($rule|Get-NetFirewallApplicationFilter);$addresses=@($rule|Get-NetFirewallAddressFilter)
     $node=Join-Path $Plan.config.root ('vendor\'+$Plan.review.node.directory+'\node.exe')
-    if (@($rule).Count -ne 1 -or $rule.Group -cne ('GSTBilling-'+$Plan.config.installationId) -or $rule.Direction -ne 'Inbound' -or $rule.Action -ne 'Allow' -or $rule.Profile -ne 'Private' -or $ports.Count -ne 1 -or [string]$ports[0].LocalPort -ne [string]([Uri]$Plan.config.origin).Port -or [string]$ports[0].Protocol -ne 'TCP' -or $apps.Count -ne 1 -or $apps[0].Program -cne $node -or $addresses.Count -ne 1 -or @($addresses[0].RemoteAddress).Count -ne 1 -or @($addresses[0].RemoteAddress)[0] -ne $Plan.config.privateSubnet) {throw 'Firewall ownership mismatch.'}
+    if (@($rule).Count -ne 1 -or $rule.Group -cne ('GSTBilling-'+$Plan.config.installationId) -or $rule.Direction -ne 'Inbound' -or $rule.Action -ne 'Allow' -or $rule.Profile -ne 'Private' -or $ports.Count -ne 1 -or [string]$ports[0].LocalPort -ne [string]([Uri]$Plan.config.origin).Port -or [string]$ports[0].Protocol -ne 'TCP' -or $apps.Count -ne 1 -or $apps[0].Program -cne $node -or $addresses.Count -ne 1 -or @($addresses[0].RemoteAddress).Count -ne 1 -or (@($addresses[0].RemoteAddress)[0] -ne $Plan.config.privateSubnet -and -not ($Plan.config.privateSubnet.EndsWith('/32') -and @($addresses[0].RemoteAddress)[0] -eq $Plan.config.privateSubnet.Substring(0,$Plan.config.privateSubnet.Length-3)))) {throw 'Firewall ownership mismatch.'}
     return $rule
 }
 function Get-OfflineInstallBlock($Plan) {
@@ -254,6 +299,19 @@ function Unregister-OfflineService([string] $Name) {
     & (Join-Path $env:SystemRoot 'System32\sc.exe') 'delete' $Name *> $null
     if ($LASTEXITCODE -ne 0) {throw 'Service deletion failed; keep retained evidence and inspect.'}
 }
+function Clear-OfflineBootstrapPassword([string] $Root, [string] $InstallationId) {
+    $passwordFile = Join-Path $Root 'pg-init\init-password.txt'
+    if (-not (Test-Path -LiteralPath $passwordFile -ErrorAction Stop)) { return }
+    $marker = Join-Path $Root 'data\gst-cluster.json'
+    if (-not (Test-Path -LiteralPath $marker -ErrorAction Stop)) { return }
+    Assert-OfflinePath $marker
+    $identity = Get-Content -LiteralPath $marker -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    if ($identity.installationId -cne $InstallationId -or $identity.data -cne (Join-Path $Root 'data')) {
+        throw 'Bootstrap cleanup cluster identity mismatch.'
+    }
+    Assert-OfflinePath $passwordFile
+    Remove-Item -LiteralPath $passwordFile -ErrorAction Stop
+}
 function Invoke-OfflineInstallation($Plan) {
     Assert-Administrator
     $config=$Plan.config; $root=Get-DeploymentPath $config.root
@@ -344,8 +402,17 @@ function Invoke-OfflineInstallation($Plan) {
         foreach ($entry in @{stopexecutable=(Join-Path $pgBin 'pg_ctl.exe');stoparguments=('-D "'+(Join-Path $root 'data')+'" -m fast -w stop')}.GetEnumerator()) { $element=$pgXml.CreateElement($entry.Key);$element.InnerText=$entry.Value;$null=$pgXml.service.AppendChild($element) }
         $pgXml.Save((Join-Path $services 'postgres\GSTBillingPostgres.xml'))
         $apiXml=New-OfflineServiceXml 'GSTBillingApi' $node ('"'+(Join-Path $app 'apps\api\dist\main.js')+'"') $app (Join-Path $root 'logs-api') $runtimeEnv 'GSTBillingPostgres'; $apiXml.Save((Join-Path $services 'api\GSTBillingApi.xml'))
-        Register-OfflineService 'GSTBillingPostgres' (Join-Path $services 'postgres\GSTBillingPostgres.exe')
-        Register-OfflineService 'GSTBillingApi' (Join-Path $services 'api\GSTBillingApi.exe')
+        foreach ($entry in @(@{dir='postgres';id='GSTBillingPostgres'},@{dir='api';id='GSTBillingApi'})) {
+            Write-OfflineEvent $events ('registering-'+$entry.dir+'-service')
+            try {
+                Register-OfflineService $entry.id (Join-Path (Join-Path $services $entry.dir) ($entry.id+'.exe'))
+            } catch {
+                if ($_.Exception.Message -match '^Windows refused to register GSTBilling(?:Postgres|Api) \(Win32 error (\d+)\)\.$') {
+                    Write-OfflineEvent $events ('service-registration-win32-error-'+$Matches[1])
+                }
+                throw
+            }
+        }
         $pgSid=(New-Object Security.Principal.NTAccount('NT SERVICE\GSTBillingPostgres')).Translate([Security.Principal.SecurityIdentifier]).Value
         $apiSid=(New-Object Security.Principal.NTAccount('NT SERVICE\GSTBillingApi')).Translate([Security.Principal.SecurityIdentifier]).Value
         foreach ($sid in @($pgSid,$apiSid,$config.backupAccountSid)) {
@@ -355,11 +422,13 @@ function Invoke-OfflineInstallation($Plan) {
         Grant-OfflineAccess (Join-Path $root 'payload\installer') $config.backupAccountSid 'ReadAndExecute' $true
         foreach ($entry in @(@{path=$pgRoot;sid=$pgSid},@{path=(Join-Path $services 'postgres');sid=$pgSid},@{path=(Join-Path $root 'payload\installer');sid=$pgSid},@{path=$app;sid=$apiSid},@{path=$app;sid=$config.backupAccountSid},@{path=$nodeRoot;sid=$apiSid},@{path=$nodeRoot;sid=$config.backupAccountSid},@{path=$pgRoot;sid=$config.backupAccountSid},@{path=$runtime;sid=$apiSid},@{path=(Join-Path $services 'api');sid=$apiSid})) { Grant-OfflineAccess $entry.path $entry.sid 'ReadAndExecute' $true }
         foreach ($entry in @(@{path='data';sid=$pgSid},@{path='pg-init';sid=$pgSid},@{path='logs-postgres';sid=$pgSid},@{path='logs-api';sid=$apiSid},@{path='backups';sid=$config.backupAccountSid},@{path='backup-work';sid=$config.backupAccountSid})) { Grant-OfflineAccess (Join-Path $root $entry.path) $entry.sid 'Modify' $true }
+        Grant-OfflineAccess $tls $apiSid 'ReadAndExecute' $true
         Grant-OfflineAccess $operator $config.backupAccountSid 'Traverse';Grant-OfflineAccess $backupEnv $config.backupAccountSid 'Read'
         Grant-OfflineAccess (Join-Path $root 'backup-key') $config.backupAccountSid 'ReadAndExecute' $true
         Write-OfflineEvent $events 'starting-new-cluster'
         Start-Service GSTBillingPostgres; Wait-OfflineDatabase $config $pgBin
         Assert-OfflineListener $Plan 'GSTBillingPostgres' $config.databasePort (Join-Path $pgBin 'postgres.exe')
+        Clear-OfflineBootstrapPassword $root $config.installationId
         Write-OfflineEvent $events 'provisioning-new-database'
         & $node (Join-Path $app 'packages\database\dist\install-cli.js') (Join-Path $operator 'database-input.json') (Join-Path $operator 'database-receipt.json') *> $null
         if ($LASTEXITCODE -ne 0) { throw 'Initial database provisioning failed.' }
@@ -371,7 +440,7 @@ function Invoke-OfflineInstallation($Plan) {
         try { & $node (Join-Path $app 'apps\api\dist\security\host-cli.js') 'provision' $config.ownerInputFile (Join-Path $operator 'owner-recovery.json') *> $null; if($LASTEXITCODE-ne 0){throw 'Initial owner provisioning failed.'} } finally {$env:ENV_FILE=$previousEnvFile}
         $state=Join-Path $root 'operations\installation.json'
         Write-OfflineFile $state @{format=1;installationId=$config.installationId;version=$Plan.version;schemaDigest=$Plan.schemaDigest;appRoot=$app;operationId=$null}
-        Grant-OfflineAccess (Join-Path $root 'operations') $config.backupAccountSid 'Traverse';Grant-OfflineAccess $state $config.backupAccountSid 'Read'
+        Grant-OfflineAccess (Join-Path $root 'operations') $config.backupAccountSid 'Traverse,ReadPermissions';Grant-OfflineAccess $state $config.backupAccountSid 'Read'
         Write-OfflineEvent $events 'registering-backup'
         $tools=Join-Path $root 'payload\installer'
         & (Join-Path $tools 'Set-BackupSchedule.ps1') -Action Register -InstallationName $config.installationId -BackupAccountSid $config.backupAccountSid -DailyAt $config.backupDailyAt -NodeExecutable $node -NodeSha256 $Plan.review.node.executables.'node.exe' -ApplicationDirectory $app -InstallationStateFile $state -EnvironmentFile $backupEnv -KeyDirectory (Join-Path $root 'backup-key') -OutputDirectory (Join-Path $root 'backups') -WorkDirectory (Join-Path $root 'backup-work') -PgBinDirectory $pgBin -Credential $credential -Confirm:$false *> $null
@@ -396,7 +465,12 @@ function Invoke-OfflineInstallation($Plan) {
         Write-OfflineEvent $events 'installed'
         Remove-Item -LiteralPath (Join-Path $operator 'install.lock')
     } catch {
-        try { Stop-OfflineOwnedInstallation $Plan } catch { }
+        try {
+            Stop-OfflineOwnedInstallation $Plan
+            Clear-OfflineBootstrapPassword $root $config.installationId
+        } catch {
+            Write-OfflineEvent $events 'failure-isolation-or-bootstrap-cleanup-incomplete'
+        }
         Write-OfflineEvent $events 'failed-isolated-inspection-required'
         throw 'Installation failed. Retain all files, data and private recovery material for inspection; no automatic reinstall or cleanup was attempted.'
     } finally {$admin=$null;$owner=$null;$api=$null;$auth=$null;$environment=$null;$credential=$null}

@@ -33,10 +33,7 @@ log_parameter_max_length_on_error = 0
         $value = @{ installationId = $config.installationId; data = $config.data; bin = $config.bin; port = $config.port }
         $stream = New-Object IO.FileStream($marker, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
         try { $bytes = [Text.Encoding]::UTF8.GetBytes(($value | ConvertTo-Json -Compress)); $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
-        # This file belongs to the PG-only initialization directory, never a
-        # caller-selected cleanup tree. The operator retains separate recovery.
-        if ([IO.Path]::GetFullPath($config.passwordFile) -ne (Join-Path ([IO.Path]::GetDirectoryName($Configuration)) 'init-password.txt')) { throw 'Password cleanup binding mismatch.' }
-        Remove-Item -LiteralPath $config.passwordFile
+        # The elevated installer removes the bootstrap password after readiness.
     }
     $identity = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
     if ($identity.installationId -ne $config.installationId -or $identity.data -ne $config.data -or $identity.bin -ne $config.bin -or $identity.port -ne $config.port) { throw 'Cluster identity mismatch.' }

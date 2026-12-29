@@ -20,7 +20,11 @@ import { promisify } from 'node:util';
 import { signReleasePackage } from '../../../../scripts/issuer/release.js';
 import { loadEntitlementTrust } from '../licensing/entitlement.js';
 import { verifyReleasePackage } from './release-package.js';
-import { stageReleasePackage } from './release-staging.js';
+import {
+  assertPrivateDirectory,
+  secureDirectory,
+  stageReleasePackage,
+} from './release-staging.js';
 
 const hooks = vi.hoisted(() => ({
   beforeRead: undefined as ((path: string) => void) | undefined,
@@ -37,6 +41,23 @@ vi.mock('node:fs', async () => {
 });
 
 const directories: string[] = [];
+test.skipIf(process.platform !== 'win32')(
+  'checks permissions with the launcher’s minimal PATH',
+  async () => {
+    const directory = await mkdtemp(
+      join(process.env.LOCALAPPDATA!, 'gst-staging-path-'),
+    );
+    directories.push(directory);
+    const system = process.env.SystemRoot ?? 'C:\\Windows';
+    await secureDirectory(directory);
+    vi.stubEnv('PATH', join(system, 'System32'));
+    try {
+      await assertPrivateDirectory(directory);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
 afterEach(async () => {
   hooks.beforeRead = undefined;
   for (const directory of directories.splice(0))

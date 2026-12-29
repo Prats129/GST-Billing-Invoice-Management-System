@@ -30,7 +30,13 @@ function Get-OfflineOwnedService {param($Plan,$Name)if($script:services.Contains
 function Register-OfflineService {param($Name,$Wrapper)$script:services[$Name]='Stopped';$script:mode[$Name]='Manual';$script:calls.Add('register-'+$Name)}
 function Set-Service {param($Name,$StartupType)$script:mode[$Name]=$StartupType;$script:calls.Add('mode-'+$Name+'-'+$StartupType)}
 function Get-OfflineServiceSid {param($Name)return 'S-1-5-80-1-2-3-4-5'}
-function Grant-OfflineAccess {param($Path,$Sid,$Rights,$Inherit)$script:calls.Add('read-access')}
+function Grant-OfflineAccess {
+    param($Path,$Sid,$Rights,$Inherit)
+    if ($Path.EndsWith('runtime\tls') -and $Rights -eq 'ReadAndExecute' -and $Inherit) {
+        $script:calls.Add('tls-read-access')
+    }
+    $script:calls.Add('read-access')
+}
 function Start-Service {param($Name)$script:services[$Name]='Running';$script:calls.Add('start-'+$Name)}
 function Wait-OfflineDatabase {param($Configuration,$Bin)$script:calls.Add('database-live')}
 function Assert-OfflineListener {param($Plan,$Name,$Port,$Executable)$script:calls.Add('listener-'+$Name)}
@@ -50,6 +56,7 @@ try {
     $request=[PSCustomObject]@{plan=$plan;repair=$repair;tools=[PSCustomObject]@{helpers=@();node='Invoke-RepairVerifier';nodeSha256=('a'*64);verifier='verify-existing-db';verifierSha256=('a'*64);appVerifier='verify-signed-tree';appVerifierSha256=('a'*64)}}
     Invoke-OfflineRepair $request $root
     if($script:blocked -or $script:calls[-1]-cne 'admit' -or $script:pgDefinition.service.startarguments-notmatch ' -ExistingClusterOnly$'){throw 'Repair admission or no-initialization policy failed.'}
+    if (-not $script:calls.Contains('tls-read-access') -or $script:calls.IndexOf('tls-read-access') -gt $script:calls.IndexOf('start-GSTBillingApi')) {throw 'API started before TLS access was granted.'}
     if($script:calls.IndexOf('verify-existing-db')-gt $script:calls.IndexOf('https-ready') -or $script:calls.IndexOf('https-ready')-gt $script:calls.IndexOf('admit') -or $script:calls.IndexOf('isolate')-gt $script:calls.IndexOf('restore-file')){throw 'Unsafe repair order.'}
     if($script:mode.GSTBillingApi-cne 'Automatic' -or $script:mode.GSTBillingPostgres-cne 'Automatic'){throw 'Automatic startup was not restored.'}
     $script:calls.Clear();$script:readyFailure=$true

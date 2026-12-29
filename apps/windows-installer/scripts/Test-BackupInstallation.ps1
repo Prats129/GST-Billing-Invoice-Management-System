@@ -6,8 +6,14 @@ $script:state=@{format=1;installationId=$script:identity;schemaDigest=('a'*64);v
 $script:reparse=$false;$script:writable=$false
 function Get-Item {
     param($LiteralPath,[switch]$Force)
-    return [PSCustomObject]@{FullName=$LiteralPath;PSIsContainer=$false;Length=100;Attributes=$(if($script:reparse){[IO.FileAttributes]::ReparsePoint}else{[IO.FileAttributes]::Normal});Directory=$null}
+    $parent = [PSCustomObject]@{FullName='C:\GST\operations';Attributes=[IO.FileAttributes]::Directory;Parent=$null}
+    $item = [PSCustomObject]@{FullName=$LiteralPath;PSIsContainer=$false;Length=100;Attributes=$(if($script:reparse){[IO.FileAttributes]::ReparsePoint}else{[IO.FileAttributes]::Normal});Directory=$parent}
+    foreach ($entry in $item,$parent) {
+        $entry | Add-Member ScriptMethod GetAccessControl { param($Sections) Get-Acl $this.FullName }
+    }
+    return $item
 }
+function Get-LocalGroupMember { param($SID) return @() }
 function Get-Acl {
     $value=[PSCustomObject]@{Access=@()}
     if($script:writable){$value.Access=@((New-Object Security.AccessControl.FileSystemAccessRule(([Security.Principal.SecurityIdentifier]'S-1-5-32-545'),'Write','Allow')))}

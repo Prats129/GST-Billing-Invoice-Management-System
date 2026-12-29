@@ -46,8 +46,9 @@ while($null -ne $item) {
   $first=$false
   $item=$item.Parent
 }`;
+    const system = process.env.SystemRoot ?? 'C:\\Windows';
     await promisify(execFile)(
-      'powershell.exe',
+      join(system, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       [
         '-NoProfile',
         '-NonInteractive',

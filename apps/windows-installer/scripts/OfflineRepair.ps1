@@ -267,6 +267,7 @@ function Invoke-OfflineRepair($Request,[string]$Directory) {
         }
         foreach($entry in @(@{path=$pgRoot;sid=$pgSid},@{path=$pgRoot;sid=$backupSid},@{path=$nodeRoot;sid=$apiSid},@{path=$nodeRoot;sid=$backupSid},@{path=$repair.appRoot;sid=$apiSid},@{path=$repair.appRoot;sid=$backupSid},@{path=(Join-Path $root 'services\api');sid=$apiSid},@{path=(Join-Path $root 'services\postgres');sid=$pgSid},@{path=(Join-Path $root 'payload\installer');sid=$pgSid},@{path=(Join-Path $root 'payload\installer');sid=$backupSid})) {Grant-OfflineAccess $entry.path $entry.sid 'ReadAndExecute' $true}
         Grant-OfflineAccess (Join-Path $root 'runtime') $apiSid 'ReadAndExecute' $true
+        Grant-OfflineAccess (Join-Path $root 'runtime\tls') $apiSid 'ReadAndExecute' $true
         foreach($entry in @(@{path='data';sid=$pgSid},@{path='pg-init';sid=$pgSid},@{path='logs-postgres';sid=$pgSid},@{path='logs-api';sid=$apiSid},@{path='backups';sid=$backupSid},@{path='backup-work';sid=$backupSid})) {
             $path=Join-Path $root $entry.path
             if(-not(Test-Path -LiteralPath $path)){
@@ -276,7 +277,8 @@ function Invoke-OfflineRepair($Request,[string]$Directory) {
             Assert-OfflineWritableDirectory $path $entry.sid
             Grant-OfflineAccess $path $entry.sid 'Modify' $true
         }
-        foreach($path in @('operator','operations')){Grant-OfflineAccess (Join-Path $root $path) $backupSid 'Traverse'}
+        Grant-OfflineAccess (Join-Path $root 'operator') $backupSid 'Traverse'
+        Grant-OfflineAccess (Join-Path $root 'operations') $backupSid 'Traverse,ReadPermissions'
         foreach($path in @('operator\backup.env','operations\installation.json')){Grant-OfflineAccess (Join-Path $root $path) $backupSid 'Read'}
         Grant-OfflineAccess (Join-Path $root 'backup-key') $backupSid 'ReadAndExecute' $true
         Start-Service GSTBillingPostgres;Wait-OfflineDatabase $plan.config $pgBin

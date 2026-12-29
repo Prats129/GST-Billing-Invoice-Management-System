@@ -329,7 +329,7 @@ test('smoke refuses a changed candidate before executing its application', async
   );
 });
 
-async function vendorFixture() {
+async function vendorFixture(postgresOrigin?: string) {
   const f = await fixture(),
     vendor = join(f.root, 'vendor');
   const review = {
@@ -349,6 +349,7 @@ async function vendorFixture() {
       directory: 'pgsql',
       version: '18.6',
       origin:
+        postgresOrigin ??
         'https://get.enterprisedb.com/postgresql/postgresql-18.6-5-windows-x64-binaries.zip',
       notices: ['notices/postgres.txt'],
       executables: { 'bin/postgres.exe': sha('postgres') },
@@ -400,8 +401,10 @@ async function vendorFixture() {
     },
   };
 }
-test('sealing refuses missing independent approval before creating either signature', async () => {
-  const f = await vendorFixture();
+test('upstream PostgreSQL source candidates still require independent approval before sealing', async () => {
+  const f = await vendorFixture(
+    'https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.gz',
+  );
   const candidate = await assembleWindowsBundle({
     ...f.config,
     vendor: {

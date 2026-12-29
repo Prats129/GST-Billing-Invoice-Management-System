@@ -1,5 +1,50 @@
 # Windows installer artifact boundary
 
+## Upstream PostgreSQL 18.7 test candidate, 2026-12-23
+
+Built PostgreSQL 18.7 x64 on the Windows laptop from PostgreSQL's official
+[source archive](https://www.postgresql.org/ftp/source/v18.7/). The downloaded
+archive matched its published SHA-256
+`19c2dc7d8520e10532d082b43c36c4d2dcc6cd9e40506c6f598e7338f84bbde7`.
+The build used MSVC 19.52.37032, Meson 1.13.1, Ninja 1.13.2, and WinFlexBison
+2.5.26. Git's Perl needed MSYS argument conversion disabled for compilation.
+Native language support was disabled, and configuration did not find OpenSSL,
+ICU or compression libraries. This build is an engineering candidate whose
+runtime dependencies and feature suitability need review before distribution.
+
+Verified a fresh SCRAM-authenticated loopback cluster, custom-format dump and
+restore, restored sample row, and clean shutdown using the compiled runtime.
+The packaged copy excludes PL/Python, development libraries and test files. Its
+ZIP has SHA-256 `d585448a4bca4d564a8b2a6aaf0da0b792ff986c485e48417d4f481312723c00`
+and is stored under `.local/postgres-source-18.7/bundle-inputs-reviewed/` with
+upstream copyright, build provenance, and the existing Node and WinSW notices.
+The test candidate does not use the EDB archive. Independent artifact approval
+and signing are still required. Review this exact inventory and the Windows C++
+runtime prerequisite before authorizing sealing. The existing EDB review below
+applies to the earlier candidate.
+
+The Windows x64 Billing build assembled successfully with these vendor inputs.
+The unsigned candidate passed vendor archive checks and the packaged API and web
+startup checks. Billing reported database readiness after applying the reviewed
+migrations to a fresh cluster from the extracted ZIP. The disposable cluster
+then shut down cleanly. The local `build-report.json` records the application
+inventory and release gates.
+
+`dumpbin /DEPENDENTS` confirmed a dependency on `VCRUNTIME140.dll` in the
+server, client library, dump and restore tools. Clean-machine acceptance must
+verify that the required x64 runtime is available. The laptop already had
+Visual Studio Build Tools installed.
+
+For this candidate, a fresh download of WinSW 2.12.0 NET461 matched the
+bundled executable. The WinSW, log4net and YamlDotNet notices matched their
+tagged upstream texts after normalizing line endings and trailing whitespace.
+WinSW's tagged build merges SharpZipLib only into NET20 and NET40, and the
+NET461 executable had no SharpZipLib marker. This supports the notice review
+for the exact variant in the bundle.
+[WinSW build](https://raw.githubusercontent.com/winsw/winsw/v2.12.0/src/WinSW/WinSW.csproj),
+[log4net notices](https://github.com/apache/logging-log4net/tree/rel/2.0.12),
+[YamlDotNet license](https://github.com/aaubry/YamlDotNet/blob/v8.1.2/LICENSE.txt).
+
 Reviewed 2026-11-03 to identify the concrete next dependency for initial
 installation. This is an artifact review note, not redistribution/signing approval
 or a replacement for the postponed Windows acceptance tests.
