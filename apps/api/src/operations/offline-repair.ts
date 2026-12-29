@@ -243,14 +243,16 @@ export async function prepareOfflineRepair(
   } finally {
     runtimeBytes.fill(0);
   }
+  const tlsKeyPath = win32.join(root, 'runtime', 'tls', 'key.pem');
+  const tlsCertPath = win32.join(root, 'runtime', 'tls', 'cert.pem');
   if (
     runtime.NODE_ENV !== 'production' ||
     runtime.DEPLOYMENT_EDITION !== 'offline' ||
     runtime.OFFLINE_INSTALLATION_ID !== plan.config.installationId ||
     runtime.APP_ORIGIN !== plan.config.origin ||
     runtime.PORT !== Number(new URL(plan.config.origin).port) ||
-    runtime.TLS_KEY_PATH !== join(root, 'runtime', 'tls', 'key.pem') ||
-    runtime.TLS_CERT_PATH !== join(root, 'runtime', 'tls', 'cert.pem')
+    runtime.TLS_KEY_PATH !== tlsKeyPath ||
+    runtime.TLS_CERT_PATH !== tlsCertPath
   )
     throw new Error('Retained runtime binding changed.');
   const ca = await readCertificateOperationFile(
@@ -261,8 +263,8 @@ export async function prepareOfflineRepair(
     throw new Error('Wrong current certificate trust.');
   const tls = loadServerTls({
     APP_ORIGIN: plan.config.origin,
-    TLS_KEY_PATH: join(root, 'runtime', 'tls', 'key.pem'),
-    TLS_CERT_PATH: join(root, 'runtime', 'tls', 'cert.pem'),
+    TLS_KEY_PATH: tlsKeyPath,
+    TLS_CERT_PATH: tlsCertPath,
   })!;
   const leafSha256 = certificateLeafHash(tls.httpsOptions.cert);
   try {

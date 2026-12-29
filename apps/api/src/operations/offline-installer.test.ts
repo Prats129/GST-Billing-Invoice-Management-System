@@ -418,6 +418,24 @@ test('repair refuses an unverified source inside retained storage', async () => 
   ).rejects.toThrow('outside the retained installation');
 });
 
+test('repair rejects a TLS key outside the retained runtime', async () => {
+  const f = await repairFixture();
+  const file = win32.join(f.root, 'runtime', 'runtime.env');
+  const env = state.files.get(file)!.toString();
+  store(
+    file,
+    Buffer.from(
+      env.replace(
+        /^TLS_KEY_PATH=.*$/m,
+        () => 'TLS_KEY_PATH=C:\\Other\\key.pem',
+      ),
+    ),
+  );
+  await expect(prepareOfflineRepair(f.root, f.configuration)).rejects.toThrow(
+    'Retained runtime binding changed',
+  );
+});
+
 test('repair follows a protected release-stage directory after an assisted update', async () => {
   const f = await repairFixture();
   state.installation!.appRoot = 'C:\\GST\\releases\\gst-release-Ab123Z';
